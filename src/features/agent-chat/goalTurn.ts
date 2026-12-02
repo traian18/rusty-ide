@@ -5,7 +5,7 @@
 // blocked; the measurement and the reviewer do (see rusty-goals).
 // ============================================================
 
-import { goalClient, type GoalStep, type PassCheckOutcome, type PassReport } from "../goals";
+import { goalClient, MAX_AUTO_RESTARTS, type GoalStep, type PassCheckOutcome, type PassReport } from "../goals";
 import { parseGoalCommand, type GoalStart } from "../goals";
 import { workspaceRelative } from "../../harness/core/definitions/guidelinesTool";
 import type { Todo } from "../../harness/core/definitions/todoTool";
@@ -14,6 +14,7 @@ import { repositoryContextInput } from "./service/repositoryContextInput";
 import { useWorkspaceStore } from "../../store";
 import { addAssistantMessage, DEFAULT_STREAMING_LABEL, nextMessageId, type AgentTurn } from "./ui/turn";
 import { REVIEW_DIFF_CHARS, type ReviewPass } from "./goalReview";
+import { isAutoMode } from "../../harness/autoMode";
 
 /** The pass of a goal a run is. */
 export interface GoalPass {
@@ -207,6 +208,7 @@ export async function continueGoal(turn: AgentTurn, pass: GoalPass, result: Pass
       await send(step.prompt, next);
       return;
     }
+    if (await restartStalledGoal(turn, step, pass, send)) return;
     if (turn.state.goal?.id === pass.id) turn.state.goal = undefined;
     if (step.goal.status === "done") notify("Goal reached", step.goal.instruction, "success");
     else if (step.goal.status !== "running") notify("Goal paused", step.goal.reason ?? step.goal.status, "info");
@@ -214,6 +216,34 @@ export async function continueGoal(turn: AgentTurn, pass: GoalPass, result: Pass
     turn.state.goal = undefined;
     addAssistantMessage(turn, `Goal: the pass could not be measured: ${failure(error)}. Resume with /goal resume.`);
   }
+}
+
+/** Whether Auto mode restarts a goal that `step` paused: only one that stalled (never on a blocker,
+ * the pass budget or the user's pause), and at most `MAX_AUTO_RESTARTS` times. */
+export function mayAutoRestart(step: GoalStep): boolean {
+  return isAutoMode() && step.goal.status === "paused" && step.decision?.verdict === "no_progress"
+    && (step.goal.restarts ?? 0) < MAX_AUTO_RESTARTS;
+}
+
+/** What the restarted pass is told before the goal's own prompt: why it starts over. */
+export function restartHandOff(step: GoalStep, reason: string): string {
+  const undone = step.undone.length ? ` The last pass's changes were put back (${step.undone.join(", ")}).` : "";
+  return `The goal stalled (${reason}), so Auto mode restarted it from the checkpoint before the last pass.${undone} Do not repeat what that pass tried; take a different route to the next open step.\n\n`;
+}
+
+/** Auto mode's restart rung: the workspace goes back to the checkpoint and a fresh pass starts. */
+async function restartStalledGoal(turn: AgentTurn, paused: GoalStep, pass: GoalPass, send: SendPass): Promise<boolean> {
+  if (!mayAutoRestart(paused) || turn.state.goal?.id !== pass.id || turn.state.isStreaming) return false;
+  const reason = paused.decision?.reason ?? "no progress";
+  const step = await goalClient.control(turn.rootPath, activeRepository(turn.rootPath), pass.id, "restart").catch(() => undefined);
+  if (!step || turn.state.disposed || step.goal.status !== "running" || !step.prompt) return false;
+  const restarts = step.goal.restarts ?? 0;
+  addAssistantMessage(turn, `**Goal restarted from its checkpoint** (Auto mode, restart ${restarts} of ${MAX_AUTO_RESTARTS}).${step.undone.length ? ` Put back: ${step.undone.join(", ")}.` : ""}`);
+  void turn.chat.save();
+  const next = passOf(step);
+  turn.state.goal = next;
+  await send(restartHandOff(step, reason) + step.prompt, next);
+  return true;
 }
 
 /** A pass that failed or was stopped pauses its goal, so it never runs on unattended. */

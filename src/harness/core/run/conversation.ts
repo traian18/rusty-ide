@@ -18,6 +18,7 @@ import type { CapabilityInput, CapabilityName } from "../../contract";
 import { agentChatContinuationPrompt } from "../definitions/agentChatContinuation";
 import type { BridgeEvent, CoreEngine } from "../engine/CoreEngineClient";
 import type { SessionRecipe } from "../SessionRecipe";
+import { withoutAutoMode } from "./autoModeFlag";
 import { ignoreFailure } from "./failures";
 
 /** The prompt for a run that continues its chat's session, by capability. */
@@ -129,8 +130,9 @@ export function continuationPrompt<K extends CapabilityName>(capability: K, inpu
 }
 
 /** What a session was created with, as a key: a run continues it only when its own key is the same. */
+/** Without the Auto flag: toggling Auto mode updates a kept session instead of replacing it. */
 export function recipeKey(recipe: SessionRecipe): string {
-  return stableJson(recipe);
+  return stableJson(withoutAutoMode(recipe));
 }
 
 function stableJson(value: unknown): string {

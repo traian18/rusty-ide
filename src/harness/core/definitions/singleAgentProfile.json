@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "id": "ide.single-agent",
-  "revision": 2,
+  "revision": 3,
   "name": "Single agent",
-  "description": "Holds the run open while the chat's task list has unfinished items, or while the change breaks the project's code guidelines.",
+  "description": "Holds the run open while the chat's task list has unfinished items, or while the change breaks the project's code guidelines. Watches the run for drift and reports it.",
+  "supervision": { "monitor": true },
   "completion_gate": {
     "max_continuations": 3,
     "on_exhausted": "accept",

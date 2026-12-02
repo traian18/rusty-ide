@@ -242,7 +242,7 @@ export interface AgentMessage {
   /** Typed activity data for console messages; content remains the persisted compatibility fallback. */
   activityEntries?: AgentActivityEntry[];
   timestamp: string;
-  phase?: "query" | "activity" | "response";
+  phase?: "query" | "activity" | "response" | "supervisor";
   toolCalls?: AgentToolCall[];
   attachments?: { path: string; name: string; isDir?: boolean }[];
   attachmentContext?: string;

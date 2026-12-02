@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ create: vi.fn(), afterPass: vi.fn(), control: vi.fn(), list: vi.fn(), passDiff: vi.fn() }));
-vi.mock("../goals/client", () => ({ goalClient: client }));
+vi.mock("../goals/client", () => ({ goalClient: client, MAX_AUTO_RESTARTS: 2 }));
+const auto = vi.hoisted(() => ({ on: false }));
+vi.mock("../../harness/autoMode", () => ({ isAutoMode: () => auto.on }));
 vi.mock("../notifications/service/notificationStore", () => ({ notify: vi.fn() }));
 vi.mock("./service/repositoryContextInput", () => ({ repositoryContextInput: () => ({ enabled: true }) }));
 vi.mock("../../store", () => ({ useWorkspaceStore: { getState: () => ({}) } }));
@@ -34,7 +36,43 @@ function step(status: GoalStep["goal"]["status"], passes: number, prompt: string
 }
 
 describe("goal passes", () => {
-  beforeEach(() => Object.values(client).forEach((fn) => fn.mockReset()));
+  beforeEach(() => {
+    Object.values(client).forEach((fn) => fn.mockReset());
+    auto.on = false;
+  });
+
+  it("in Auto mode restarts a stalled goal from its checkpoint, at most twice, and never a blocked one", async () => {
+    const chat = turn();
+    const send = vi.fn().mockResolvedValue(undefined);
+    chat.state.goal = { id: "g-1", pass: 3, checks: [], instruction: "tidy" };
+    client.afterPass.mockResolvedValue(step("paused", 3, null, "no_progress"));
+    const restarted = { ...step("running", 0, "pass 1 prompt"), undone: ["src/a.ts"] };
+    restarted.goal.restarts = 1;
+    client.control.mockResolvedValue(restarted);
+
+    // Without Auto mode a stall pauses for the user.
+    await continueGoal(chat, chat.state.goal, { response: "", modifiedFiles: [] }, send);
+    expect(client.control).not.toHaveBeenCalled();
+    expect(chat.state.goal).toBeUndefined();
+
+    auto.on = true;
+    chat.state.goal = { id: "g-1", pass: 3, checks: [], instruction: "tidy" };
+    await continueGoal(chat, chat.state.goal, { response: "", modifiedFiles: [] }, send);
+    expect(client.control).toHaveBeenCalledWith("/ws", undefined, "g-1", "restart");
+    expect(send).toHaveBeenCalledWith(expect.stringMatching(/^The goal stalled \(why\), so Auto mode restarted it from the checkpoint.*src\/a\.ts.*\n\npass 1 prompt$/s), expect.objectContaining({ id: "g-1", pass: 1 }));
+    expect(chat.messages.at(-1)?.content).toContain("Goal restarted from its checkpoint");
+
+    // Out of restarts, or blocked: the goal stays paused.
+    for (const [paused, restarts] of [["no_progress", 2], ["blocked", 0]] as const) {
+      client.control.mockClear();
+      const stopped = step("paused", 1, null, paused);
+      stopped.goal.restarts = restarts;
+      client.afterPass.mockResolvedValue(stopped);
+      chat.state.goal = { id: "g-1", pass: 1, checks: [], instruction: "tidy" };
+      await continueGoal(chat, chat.state.goal, { response: "", modifiedFiles: [] }, send);
+      expect(client.control).not.toHaveBeenCalled();
+    }
+  });
 
   it("reads the pass's status line and its judgement of a goal in words", () => {
     expect(passReport("Fixed it.\n\n**Done when:** no — load() reads the disk\n\nStatus: done")).toEqual({ agent_status: "done", done_when_met: false, judge_reason: "load() reads the disk" });

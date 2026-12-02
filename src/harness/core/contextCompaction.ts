@@ -83,7 +83,20 @@ export function compactionRecipe(
  * the agent's own turns. */
 export const CONTEXT_SUMMARY_PURPOSE = "context_summary";
 
-export function isContextSummaryRequest(request: ExecutionRequest): boolean {
+/** rusty-core's supervisor review: the run's own request with a review question at its tail,
+ * on the run's model (so the provider's prompt cache covers it). Its tokens are already in the
+ * run's usage (core adds them), so it is only labelled. */
+export const SUPERVISOR_PURPOSE = "supervisor";
+
+function purposeOf(request: ExecutionRequest): unknown {
   const options = request.params?.provider_options as { rusty?: { purpose?: unknown } } | null | undefined;
-  return options?.rusty?.purpose === CONTEXT_SUMMARY_PURPOSE;
+  return options?.rusty?.purpose;
+}
+
+export function isContextSummaryRequest(request: ExecutionRequest): boolean {
+  return purposeOf(request) === CONTEXT_SUMMARY_PURPOSE;
+}
+
+export function isSupervisorRequest(request: ExecutionRequest): boolean {
+  return purposeOf(request) === SUPERVISOR_PURPOSE;
 }

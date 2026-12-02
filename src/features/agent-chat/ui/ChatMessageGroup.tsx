@@ -150,6 +150,7 @@ function ConsoleMessage({ message, phase, live }: { message: Message; phase?: st
 function groupStyle(isUser: boolean, phase: string | undefined): { label: string; className: string } {
   if (isUser) return { label: "Input Query", className: styles.userMessage };
   if (phase === "response") return { label: "Response", className: `${styles.agentMessage} ${styles.responseMessage}` };
+  if (phase === "supervisor") return { label: "Supervisor", className: `${styles.agentMessage} ${styles.supervisorMessage}` };
   if (phase === "activity") return { label: "Activity Update", className: `${styles.agentMessage} ${styles.activityMessage}` };
   return { label: "Input Query", className: styles.agentMessage };
 }

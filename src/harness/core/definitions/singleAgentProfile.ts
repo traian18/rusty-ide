@@ -10,6 +10,12 @@
 // that the checks are waived so a stuck run still ends. A session where a
 // check cannot run (a spawned child without the tool) passes.
 //
+// `supervision.monitor` turns on rusty-core's run monitor: notes on tool
+// results when the run rereads, re-edits or burns tokens without an edit,
+// and `SupervisionSignal` events (logged in the run's progress) for those and
+// for the decision points where runs give up: a dropped plan and a final
+// answer whose status is not done.
+//
 // The document is JSON so src-tauri's tests can validate it against
 // rusty-core. Published revisions are immutable: bump `revision` when it
 // changes.

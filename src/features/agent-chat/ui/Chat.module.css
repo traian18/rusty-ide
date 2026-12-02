@@ -43,6 +43,14 @@
   border-bottom-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
+/* Supervisor: the run's own model reviewed the run and steered it */
+.supervisorMessage {
+  border-width: 1px 1px 1px 3px;
+  border-color: color-mix(in srgb, var(--color-status-warning) 30%, transparent);
+  border-left-color: var(--color-status-warning);
+  background-color: color-mix(in srgb, var(--color-status-warning) 6%, transparent);
+}
+
 /* Activity phase: muted appearance */
 .activityMessage {
   opacity: 0.9;

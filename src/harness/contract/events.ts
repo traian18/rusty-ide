@@ -70,6 +70,9 @@ export type CommonEvent =
    * Transient: never saved with the chat. */
   | { kind: "context_observation"; observation: ContextObservation }
   | { kind: "log"; message: string }
+  /** The supervisor (the run's own model, asked to review the run) steered it, asked it to
+   * replan, decided for the user (Auto mode), or found it blocked. Shown in the chat; never sent back to the model as history. */
+  | { kind: "supervisor"; verdict: "steer" | "replan" | "decide" | "blocked"; message: string; blocking: boolean; signal: string }
   | { kind: "token"; content: string; messageId?: string }
   | { kind: "progress"; content: string }
   /** The model's task list after an `update_todos` call: the whole list, in order. In a workflow,

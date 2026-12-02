@@ -22,7 +22,12 @@ export interface Goal {
   chat_id?: string;
   passes: number;
   reason?: string;
+  /** Times Auto mode restarted the goal from its checkpoint after it stalled. */
+  restarts?: number;
 }
+
+/** Restarts Auto mode makes of one goal (rusty-goals `MAX_AUTO_RESTARTS`). */
+export const MAX_AUTO_RESTARTS = 2;
 
 export interface GoalDecision {
   verdict: Verdict;
@@ -87,7 +92,7 @@ export const goalClient = {
     return invoke("goal_pass_diff", { root, id, maxChars });
   },
 
-  control(root: string, activeRepository: string | undefined, id: string, action: "pause" | "resume" | "clear", reason?: string): Promise<GoalStep> {
+  control(root: string, activeRepository: string | undefined, id: string, action: "pause" | "resume" | "restart" | "clear", reason?: string): Promise<GoalStep> {
     return invoke("goal_control", { root, activeRepository: activeRepository ?? null, id, action, reason: reason ?? null, now: now() });
   },
 

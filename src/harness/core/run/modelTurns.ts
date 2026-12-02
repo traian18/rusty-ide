@@ -3,7 +3,7 @@
 import type { CapabilityEvent, CapabilityInput, CapabilityName } from "../../contract";
 import { trajectories } from "../../../features/observability";
 import type { CoreCapabilityDefinition, ExecutionAnswerer, RunContext } from "../CoreHarness";
-import { isContextSummaryRequest } from "../contextCompaction";
+import { isContextSummaryRequest, isSupervisorRequest } from "../contextCompaction";
 import type { CoreEngine } from "../engine/CoreEngineClient";
 import type { ExecutionEvent, ExecutionRequest, ExecutionResult } from "../engine/ExecutionProtocol";
 import { observe, reportIgnored } from "./failures";
@@ -51,7 +51,8 @@ function runModelTurn<K extends CapabilityName>(run: ModelTurnRun<K>, request: E
 }
 
 function execute<K extends CapabilityName>(run: ModelTurnRun<K>, request: ExecutionRequest, contextSummary: boolean, onEvent: (event: ExecutionEvent) => void): Promise<ExecutionResult> {
-  observe(() => trajectories.append(run.runId, contextSummary ? "Context summary request" : "Model request", request));
+  const label = contextSummary ? "Context summary request" : isSupervisorRequest(request) ? "Supervisor review request" : "Model request";
+  observe(() => trajectories.append(run.runId, label, request));
   try {
     return run.executionAnswerer.execute(request, run.input.customProvider, onEvent, contextSummary ? run.summarySignal : run.signal);
   } catch (error: unknown) {

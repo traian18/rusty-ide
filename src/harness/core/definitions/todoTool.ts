@@ -33,7 +33,7 @@ const MARKS: Record<TodoStatus, string> = { pending: "☐", in_progress: "▶", 
 
 export const UPDATE_TODOS_TOOL: HostToolSpec = {
   name: UPDATE_TODOS_TOOL_NAME,
-  description: "Replace this chat's task list with the complete, updated list. Use it for any request with two or more distinct requirements or steps. Keep exactly one item in_progress while work remains, and mark an item completed only once it is actually done. Your turn cannot end while items are pending or in_progress: finish them. Cancel an item only when it turned out to be unnecessary, never because it is large, risky or slow; remove items the user no longer wants.",
+  description: "Replace this chat's task list with the complete, updated list. Use it for any request with two or more distinct requirements or steps. Each item names the files (or folders) it reads or changes, by their paths, e.g. 'Split parse() in src/parser.rs'; the run is checked against them, and a file you change that no item names gets a note. Keep exactly one item in_progress while work remains, and mark an item completed only once it is actually done. Your turn cannot end while items are pending or in_progress: finish them. Cancel an item only when it turned out to be unnecessary, never because it is large, risky or slow; remove items the user no longer wants.",
   input_schema: {
     type: "object",
     properties: {
@@ -43,7 +43,7 @@ export const UPDATE_TODOS_TOOL: HostToolSpec = {
         items: {
           type: "object",
           properties: {
-            content: { type: "string", description: "One specific, checkable requirement or step." },
+            content: { type: "string", description: "One specific, checkable requirement or step, naming the files it reads or changes by their paths." },
             status: { type: "string", enum: [...STATUSES] },
           },
           required: ["content", "status"],

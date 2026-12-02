@@ -22,6 +22,7 @@ import {
   dispatchAgentEvent,
   dispatchBridgeEvent,
   isChildOwnedEvent,
+  supervisionHandlers,
   toolCallDetail,
   toolCompletedMessage,
   type AgentEventHandlers,
@@ -41,6 +42,7 @@ import {
   type HostToolCallData,
   type ToolPermissionRequest,
 } from "./hostCalls";
+import { followAutoMode, withAutoMode } from "./autoModeFlag";
 import { enrichedRecipe } from "./recipeEnrichment";
 import type { UsageTracker } from "./usageTracker";
 import { WorkflowDriver } from "./WorkflowDriver";
@@ -91,8 +93,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   private currentSession: string | undefined;
   /** The chat's kept session, when this run may continue or keep one (see conversation.ts). */
   private conversation: Conversation | undefined;
-  // Only advanced by definition.onCompleted's own retry decision -- 1 for
-  // every capability that doesn't define onCompleted at all.
+  // Only advanced by definition.onCompleted's own retry decision (1 without onCompleted).
   private attempt = 1;
   // Built lazily, on the first host_tool_call this run needs to answer, and
   // cached for the rest of the run -- see hostTools's own doc comment on why
@@ -198,7 +199,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   private async open(): Promise<void> {
     try {
       const base = this.definition.recipe!(this.input);
-      const recipe = this.withRunSettings(withSecretShieldPolicy(await enrichedRecipe(this.definition, base, this.input, this.host, this.controller.signal)));
+      const recipe = withAutoMode(this.withRunSettings(withSecretShieldPolicy(await enrichedRecipe(this.definition, base, this.input, this.host, this.controller.signal))), Boolean(this.workflow.spec));
       this.conversation = conversationFor(this.capability, this.input);
       // Keyed without the per-run brief (project, active spec), which may differ between messages.
       const opened = await openSession({
@@ -207,6 +208,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
         bind: (id) => this.bindSession(id), settled: () => this.settled, // cancel() during createSession: closed there
       });
       if (!opened) return;
+      if (!this.workflow.spec) followAutoMode({ recipe, continued: opened.continued, configure: (params) => this.configureExecution(opened.id, opened.id, params), signal: this.controller.signal });
       this.resolveStarted();
       const spec = this.workflow.spec;
       if (spec) return await this.workflow.start(opened.id, spec);
@@ -272,13 +274,11 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
     dispatchBridgeEvent(this.bridgeHandlers, event);
   }
 
-  // Variants without a handler -- StateChanged, RunStarted,
-  // BackendRequestStarted, AssistantMessageStarted, AssistantMessageCompleted,
-  // ToolCallStarted, ContextInjected (covered by BehaviorRuleFired),
-  // ChildAgentSpawned, ChildAgentCompleted -- have no capability event to
-  // surface yet. ReasoningDelta is already captured by observability: raw
-  // model reasoning is not a user-facing progress update and must never
-  // enter saved chat history.
+  // Variants without a handler -- StateChanged, RunStarted, BackendRequestStarted,
+  // AssistantMessageStarted, AssistantMessageCompleted, ToolCallStarted, ContextInjected
+  // (covered by BehaviorRuleFired), ChildAgentSpawned, ChildAgentCompleted -- have no
+  // capability event to surface yet. ReasoningDelta is already captured by observability:
+  // raw model reasoning is not a user-facing progress update and never enters chat history.
   private readonly agentHandlers: AgentEventHandlers = {
     AssistantTextDelta: ({ message_id, delta }) => this.onTextDelta(message_id, delta),
     UsageUpdated: ({ usage }, envelope) => this.onUsage(usage, envelope),
@@ -291,6 +291,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
     BehaviorRuleFired: (fired) => this.log(BEHAVIOR_LOGS.BehaviorRuleFired(fired)),
     ToolCallDenied: (denied) => this.log(BEHAVIOR_LOGS.ToolCallDenied(denied)),
     CompletionGateEvaluated: (gate) => this.log(BEHAVIOR_LOGS.CompletionGateEvaluated(gate)),
+    ...supervisionHandlers((message) => this.log(message), (event) => this.onEvent(event as CapabilityEvent<K>)),
   };
 
   /** `step`: from a workflow step's session, whose requests are never the chat's own. */

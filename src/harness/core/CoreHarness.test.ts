@@ -15,6 +15,7 @@ import { inlineChatDefinition } from "./definitions/inline_chat";
 import type { SessionRecipe } from "./SessionRecipe";
 import { executionObservability } from "../../features/observability";
 import { setToolDecisionObserver, type ToolDecisionObserver } from "./toolDecisionObserver";
+import { withAutoMode } from "./run/autoModeFlag";
 
 /**
  * Mirrors SidecarHarness.test.ts's own FakeTransport: an in-memory stand-in
@@ -728,14 +729,14 @@ describe("CoreHarness-specific behavior", () => {
       for (const hook of [() => Promise.reject(new Error("scan failed")), () => Promise.resolve(undefined)]) {
         const { engine, driver } = startRun(withHook(hook));
         await driver.acceptStart();
-        expect(engine.recipes).toEqual([{ ...plain, secret_shield_policy: "mask" }]);
+        expect(engine.recipes).toEqual([withAutoMode({ ...plain, secret_shield_policy: "mask" }, false, false)]);
       }
     });
 
     it("a definition without the hook behaves as before", async () => {
       const { engine, driver } = startRun();
       await driver.acceptStart();
-      expect(engine.recipes).toEqual([{ ...inlineChatDefinition.recipe!({ ...INPUT }), secret_shield_policy: "mask" }]);
+      expect(engine.recipes).toEqual([withAutoMode({ ...inlineChatDefinition.recipe!({ ...INPUT }), secret_shield_policy: "mask" }, false, false)]);
     });
   });
 

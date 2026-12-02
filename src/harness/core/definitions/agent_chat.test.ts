@@ -706,6 +706,7 @@ describe("agentChatDefinition finishing the request", () => {
     expect(recipe.system_prompt).not.toContain("Only modify what is requested");
     expect(recipe.default_profile).toMatchObject({
       id: "ide.single-agent",
+      supervision: { monitor: true },
       completion_gate: { checks: [{ evaluator: { type: "tool", tool: "code_guidelines", args: { gate: true } } }, { evaluator: { type: "tool", tool: "update_todos" } }] },
     });
   });

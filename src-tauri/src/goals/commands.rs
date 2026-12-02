@@ -262,7 +262,9 @@ pub async fn goal_pass_diff(
 }
 
 /// `pause` (with the reason to show, by default that the user paused it), `resume` (a fresh pass
-/// budget, measured again) or `clear` (deletes the goal).
+/// budget, measured again), `restart` (a goal that stalled: the workspace goes back to the
+/// checkpoint the last pass started from, then as `resume`; Auto mode's rung, refused once
+/// [`rusty_goals::MAX_AUTO_RESTARTS`] are used) or `clear` (deletes the goal).
 #[tauri::command]
 pub async fn goal_control(
     state: State<'_, RepositoryState>,
@@ -275,7 +277,30 @@ pub async fn goal_control(
 ) -> Result<GoalStep, RepositoryError> {
     let path = folder(&root)?;
     let mut goal = store::load(&path, &id)?;
+    let mut undone = Vec::new();
     match action.as_str() {
+        "restart" => {
+            if !goal.may_auto_restart() {
+                return Err(RepositoryError::invalid(
+                    "only a goal that stalled can be restarted, and only twice",
+                ));
+            }
+            if let Some(saved) = store::checkpoint(&path, &goal.id)? {
+                let (workspace, label) = (
+                    path.clone(),
+                    format!("goal/{}/restart-{}", goal.id, goal.restarts + 1),
+                );
+                undone = blocking(move || {
+                    undo_to(&workspace, &saved, &label)
+                        .map(|u| u.files)
+                        .map_err(|e| RepositoryError::new("undo_failed", e))
+                })
+                .await?;
+            }
+            goal.restart(now);
+            remeasure(&state, &root, active_repository.as_deref(), &mut goal).await?;
+            checkpoint(&path, &goal).await?;
+        }
         "pause" => {
             goal.status = GoalStatus::Paused;
             goal.reason = Some(reason.unwrap_or_else(|| "Paused by you.".into()));
@@ -283,21 +308,7 @@ pub async fn goal_control(
         }
         "resume" => {
             goal.resume(now);
-            let mut measured = measure(
-                &state,
-                &root,
-                active_repository.as_deref(),
-                &goal.scope,
-                &goal.touched,
-            )
-            .await?;
-            // Checks are only known from passes; keep the last ones so the prompt still lists them.
-            measured.checks = goal
-                .last
-                .as_ref()
-                .map(|m| m.checks.clone())
-                .unwrap_or_default();
-            goal.last = Some(measured);
+            remeasure(&state, &root, active_repository.as_deref(), &mut goal).await?;
             checkpoint(&path, &goal).await?;
         }
         "clear" => {
@@ -308,12 +319,30 @@ pub async fn goal_control(
         }
         other => {
             return Err(RepositoryError::invalid(format!(
-                "'{other}' is not pause, resume or clear"
+                "'{other}' is not pause, resume, restart or clear"
             )))
         }
     }
     store::save(&path, &goal)?;
-    Ok(step(goal, None, Vec::new()))
+    Ok(step(goal, None, undone))
+}
+
+/// Measures the goal again before a resumed pass.
+async fn remeasure(
+    state: &State<'_, RepositoryState>,
+    root: &str,
+    active_repository: Option<&str>,
+    goal: &mut Goal,
+) -> Result<(), RepositoryError> {
+    let mut measured = measure(state, root, active_repository, &goal.scope, &goal.touched).await?;
+    // Checks are only known from passes; keep the last ones so the prompt still lists them.
+    measured.checks = goal
+        .last
+        .as_ref()
+        .map(|m| m.checks.clone())
+        .unwrap_or_default();
+    goal.last = Some(measured);
+    Ok(())
 }
 
 /// The workspace's goals, the most recently updated first.

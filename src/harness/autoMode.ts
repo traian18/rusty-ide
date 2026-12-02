@@ -6,6 +6,9 @@
 //  - a workflow step is approved; a failed task is tried once more, then skipped;
 //  - a task the step planner cannot plan without a design decision revises the plan; without a plan to
 //    revise, the planner is told to take its own recommendation once, and a second gap stops the run.
+//  - a chat run that stops on a choice the user would make is sent on by the supervisor, which makes
+//    the choice and has the run record it (core reads the flag, see core/run/autoModeFlag.ts); a
+//    blocker only the user can remove (credentials, money, an irreversible outside action) still stops it.
 // It is one switch for the whole app, remembered across restarts, and takes
 // effect at once: turning it on also answers what is waiting now.
 // ============================================================

@@ -3959,6 +3959,7 @@ version = "0.3.0"
 dependencies = [
  "rust_decimal",
  "rusty-protocol",
+ "rusty-supervision",
  "schemars 0.8.22",
  "serde",
  "serde_json",
@@ -4547,6 +4548,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty-supervision"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rusty-tool-api"
 version = "0.3.0"
 dependencies = [
@@ -4694,6 +4703,7 @@ dependencies = [
  "rusty-protocol",
  "rusty-runtime",
  "rusty-session-store",
+ "rusty-supervision",
  "rusty-tool-api",
  "rusty-workflow-core",
  "rusty-workspace",

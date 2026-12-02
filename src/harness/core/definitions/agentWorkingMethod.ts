@@ -26,7 +26,8 @@ const PLANNING = `Planning:
 - Look at the code before you plan, and revise the plan when what you find contradicts it. A plan that no longer fits the code is replaced, not followed.
 - When a part of the request is unclear in a way that would change what you build (scope, behavior, who it is for), ask before you build it, with the options. When the code or the context can answer, find the answer yourself instead of asking.`;
 
-const TODO_LIST = `- For work with several steps, keep the task list with 'update_todos': write the steps before you start, keep exactly one in progress, and mark each done only when it is done and checked.`;
+const TODO_LIST = `- For work with several steps, keep the task list with 'update_todos': write the steps before you start, keep exactly one in progress, and mark each done only when it is done and checked.
+- Each step names the files it reads or changes by their paths ("Split parse() in src/parser.rs"). When the work turns out to need another file, add or change a step naming it before you edit it: the run is checked against the files your plan names.`;
 
 function toolsSection(tools: string[]): string {
   const dedicated = [
@@ -103,7 +104,7 @@ const PLAN_ONLY = `Plan mode:
 const WORKFLOW_STEP = `You are one step of a workflow. Do the job described in your step instructions, within the tools you have; the workflow decides what happens before and after you. Put everything the next step needs in your final message.`;
 
 const STEP_PLAN = `Your step's plan (every step makes one, however short the step):
-- Before your first other tool call, write the plan for this step with 'update_todos'. Take the items from your step instructions ("What to do"), made specific to this task: name the files, requirements, questions or criteria each item is about. A short step has three or four items; a long one up to ten.
+- Before your first other tool call, write the plan for this step with 'update_todos'. Take the items from your step instructions ("What to do"), made specific to this task: name the files (by their paths), requirements, questions or criteria each item is about. An item that changes files names every file it changes; add or change an item before you edit a file no item names. A short step has three or four items; a long one up to ten.
 - The person follows the run by this list, step by step, so keep it true: exactly one item in progress, an item completed only when it is done, new items added when you find more work, and items that turn out unnecessary cancelled. Work you were given is never unnecessary: do not cancel it because it is large, risky or touches shared code.
 - Your step cannot finish while items are open. Mark the last items completed or cancelled before you write your final answer, not after it: only your last message is passed on, so it must be the whole answer, never a note that the plan is done.
 - The plan is for this step only. Do not plan the work of the steps after you.`;

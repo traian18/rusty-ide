@@ -2,11 +2,12 @@
 // run logs for them.
 
 import type { AgentEvent, AgentEventEnvelope, ToolResultSummary } from "@rusty/harness-sdk";
+import type { CommonEvent } from "../../contract";
 import type { BridgeEvent } from "../engine/CoreEngineClient";
 
 type VariantOf<E> = E extends unknown ? keyof E : never;
 export type AgentEventKind = VariantOf<AgentEvent>;
-type PayloadOf<Kind extends AgentEventKind> = Extract<AgentEvent, Record<Kind, unknown>>[Kind];
+export type PayloadOf<Kind extends AgentEventKind> = Extract<AgentEvent, Record<Kind, unknown>>[Kind];
 
 /** A handler per agent event variant; a variant without one is ignored. */
 export type AgentEventHandlers = {
@@ -79,4 +80,41 @@ export const BEHAVIOR_LOGS = {
   BehaviorRuleFired: (fired: PayloadOf<"BehaviorRuleFired">) => `Rule ${fired.rule_id} (${fired.event}): ${fired.action}`,
   ToolCallDenied: (denied: PayloadOf<"ToolCallDenied">) => `Denied by behavior profile: ${denied.reason}`,
   CompletionGateEvaluated: completionGateMessage,
+  SupervisionSignal: supervisionMessage,
+  SupervisorAdvised: supervisorAdvisedMessage,
 };
+
+/** The supervisor's review: what it decided, for the progress log. */
+export function supervisorAdvisedMessage(advice: PayloadOf<"SupervisorAdvised">): string {
+  const when = advice.blocking ? "at the final answer" : `on ${advice.signal}`;
+  const text = advice.message.trim();
+  return `Supervisor review ${when}: ${advice.verdict}${text ? ` — ${text}` : ""}`;
+}
+
+/** The run monitor's signals and the supervisor's reviews: both go to the progress log; a review
+ * that changes the run is also shown in the chat (a `supervisor` event). */
+export function supervisionHandlers(
+  log: (message: string) => void,
+  show: (event: Extract<CommonEvent, { kind: "supervisor" }>) => void,
+): Pick<AgentEventHandlers, "SupervisionSignal" | "SupervisorAdvised"> {
+  return {
+    SupervisionSignal: (signal) => log(supervisionMessage(signal)),
+    SupervisorAdvised: (advice) => {
+      log(supervisorAdvisedMessage(advice));
+      const verdict = shownAdvice(advice);
+      if (verdict) show({ kind: "supervisor", verdict, message: advice.message, blocking: advice.blocking, signal: advice.signal });
+    },
+  };
+}
+
+/** Verdicts the chat shows as a Supervisor message; the rest stay in the log. */
+export function shownAdvice(advice: PayloadOf<"SupervisorAdvised">): "steer" | "replan" | "decide" | "blocked" | undefined {
+  const { verdict } = advice;
+  return verdict === "on_track" || verdict === "error" ? undefined : verdict;
+}
+
+/** The run monitor: a counter that reached a level, or a decision point. */
+export function supervisionMessage(signal: PayloadOf<"SupervisionSignal">): string {
+  if (signal.decision_point) return `Supervisor (${signal.level}): ${signal.message}`;
+  return `Supervisor (${signal.level}): ${signal.key} reached ${signal.value}.`;
+}

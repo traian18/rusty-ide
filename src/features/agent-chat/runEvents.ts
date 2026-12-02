@@ -6,6 +6,7 @@ import { useWorkflowRunStore } from "../workflows";
 import { mergeSubagent, readIncomingSubagent } from "./subagents";
 import { scheduleResponseFlush, type AgentTurn } from "./ui/turn";
 import { applyRequestObservation, lifecycleLine } from "./contextVisibility";
+import { supervisorMessageText } from "./supervisorMessage";
 
 /** What the tab tracks of one run while it goes. */
 export interface RunProgress {
@@ -119,7 +120,19 @@ function onContextObservation(turn: AgentTurn, _run: RunProgress, { observation 
   turn.updateMessage(card.messageId, `${card.lines.join("\n")}\n`, card.lines.map((content) => ({ content, kind: "update" as const, at })));
 }
 
+function onSupervisor(turn: AgentTurn, _run: RunProgress, event: EventOf<"supervisor">) {
+  turn.activity.report(`Supervisor: ${event.verdict}`);
+  turn.addMessage({
+    id: `supervisor_${crypto.randomUUID()}`, role: "system", phase: "supervisor",
+    content: supervisorMessageText(event), timestamp: new Date().toISOString(),
+  });
+  // The run's next words start a new response segment after the supervisor's message.
+  turn.state.responseStream?.startSegment();
+  turn.activity.startMessage();
+}
+
 const handlers: Handlers = {
+  supervisor: onSupervisor,
   context_observation: onContextObservation,
   command_output: (turn, _run, event) => {
     turn.activity.append(event.content, "tool");
