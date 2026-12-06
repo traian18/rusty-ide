@@ -22,7 +22,7 @@ const MAX_SECTION_CHARS = 6000;
 export const RUSTY_DOCS_TOOL: HostToolSpec = {
   name: "rusty_docs",
   description:
-    "Search Rusty's own documentation, the version shipped with this app: what a feature is and why it exists, how it works, and where to enable or configure it (for example spec-driven development, goals, the JEV decision model, workflows, skills, settings). Use it for any question about Rusty itself, not for the user's project. query is the question in plain words and returns the best sections with their links, then the list of pages. page is a page id from that list and returns the whole page, for when the sections are not enough. With no input it returns every page's summary and headings. Read-only.",
+    "Search Rusty's own documentation, the version shipped with this app: what a feature is and why it exists, how it works, and where to enable or configure it (for example spec-driven development, goals, the JEV decision model, workflows, skills, approach guides, the supervisor, messaging a running agent, /investigate and reverse engineering, settings). Use it for any question about Rusty itself, not for the user's project. query is the question in plain words and returns the best sections with their links, then the list of pages. page is a page id from that list and returns the whole page, for when the sections are not enough. With no input it returns every page's summary and headings. Read-only.",
   input_schema: {
     type: "object",
     properties: {
