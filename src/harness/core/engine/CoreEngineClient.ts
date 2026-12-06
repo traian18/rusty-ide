@@ -18,7 +18,7 @@
 // ============================================================
 
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { AgentEventEnvelope, MutationCommand, PermissionDecision } from "@rusty/harness-sdk";
+import type { AgentEventEnvelope, MutationCommand, PermissionDecision, ToolHint } from "@rusty/harness-sdk";
 import type { WorkflowEventEnvelope } from "../workflowRun";
 import type { WorkflowRunOptions } from "../../contract/capabilities";
 
@@ -64,7 +64,9 @@ export type WorkflowControl =
   | { type: "resume" }
   | { type: "resolve_permission"; id: string; decision: PermissionDecision }
   /** Answers an `input_requested` event with one of the decisions it offered. */
-  | { type: "resolve_input"; request_id: string; decision: string; text?: string };
+  | { type: "resolve_input"; request_id: string; decision: string; text?: string }
+  /** The user's message for the running step's agent, at its next step. */
+  | { type: "steer"; text: string };
 
 /**
  * Mirrors `BridgeEvent` (src-tauri/src/harness/bridge_event.rs), whose
@@ -111,7 +113,9 @@ export interface LifecycleRecovery {
   high_water?: number;
 }
 
-export type HostToolOutcome = { ok: true; output: unknown } | { ok: false; error: unknown };
+/** A host tool's answer. `hints` are facts for the harness (a guideline
+ * violation, a delivered approach guide); the model never sees them. */
+export type HostToolOutcome = { ok: true; output: unknown; hints?: ToolHint[] } | { ok: false; error: unknown };
 
 export type HostExecuteOutcome = { ok: true; result: ExecutionResult } | { ok: false; error: ExecutionError };
 
@@ -176,6 +180,7 @@ export class CoreEngineClient implements CoreEngine {
       callId,
       ok: outcome.ok,
       output: outcome.ok ? outcome.output : outcome.error,
+      ...(outcome.ok && outcome.hints?.length ? { hints: outcome.hints } : {}),
     });
   }
 

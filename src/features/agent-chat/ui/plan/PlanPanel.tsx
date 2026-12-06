@@ -28,8 +28,12 @@ const TodoItems: React.FC<{ todos: Todo[]; isRunning: boolean }> = ({ todos, isR
             status === "in_progress" ? "bg-[var(--accent-bg)] text-[var(--text-light)]" : "text-[var(--text-muted)]"
           } ${status === "completed" || status === "cancelled" ? "line-through opacity-70" : ""}`}
         >
-          <span className="mt-0.5 flex-shrink-0">{STATUS_ICON[status]}</span>
-          <span>{todo.content}</span>
+          <span className="mt-0.5 flex-shrink-0" style={todo.level ? { marginLeft: `${todo.level * 12}px` } : undefined}>{STATUS_ICON[status]}</span>
+          <span>
+            {todo.kind && todo.kind !== "work" && <span className="mr-1 text-[10px] font-mono uppercase tracking-wider text-[var(--color-status-info)]">{todo.kind}</span>}
+            {todo.content}
+            {todo.note && <span className="block text-[10px] text-[var(--text-muted)] no-underline">{todo.note}</span>}
+          </span>
         </li>
       );
     })}

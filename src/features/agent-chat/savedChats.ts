@@ -20,6 +20,8 @@ export interface SavedChatFile {
   historySummary?: unknown;
   modifiedFiles?: unknown;
   workflow?: unknown;
+  /** The chat's plan, its task list (absent in older files and chats without one). */
+  todos?: unknown;
   /** The model the chat ran on (absent in older files). */
   model?: unknown;
   flowSwitching?: unknown;

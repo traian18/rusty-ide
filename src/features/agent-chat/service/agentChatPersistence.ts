@@ -58,8 +58,9 @@ export class AgentChatSaveQueue {
 
   /** `workflow` is the path of the workflow this chat follows, if any;
    * `historySummary` is its smart-compaction summary of earlier turns;
-   * `followedSpec` the Implement change it works on; `model` the model it runs on. */
-  save(rootDir: string, tabId: string, messages: AgentMessage[], modifiedFiles: string[], workflow?: string, workflowCheckpoint?: unknown, flowSwitching?: boolean, historySummary?: unknown, followedSpec?: FollowedSpec, model?: string): Promise<void> {
+   * `followedSpec` the Implement change it works on; `model` the model it runs on; `todos` its plan
+   * (the task list), so a later message or a restart carries on with it. */
+  save(rootDir: string, tabId: string, messages: AgentMessage[], modifiedFiles: string[], workflow?: string, workflowCheckpoint?: unknown, flowSwitching?: boolean, historySummary?: unknown, followedSpec?: FollowedSpec, model?: string, todos?: readonly unknown[]): Promise<void> {
     const chatId = this.chatId ??= `agent_${tabId}_${crypto.randomUUID()}`;
     const content = JSON.stringify({
       tabId, messages: savedMessages(messages), modifiedFiles: readModifiedFiles(modifiedFiles), savedAt: new Date().toISOString(),
@@ -69,6 +70,7 @@ export class AgentChatSaveQueue {
       ...(historySummary ? { historySummary } : {}),
       ...(followedSpec ? { followedSpec } : {}),
       ...(model ? { model } : {}),
+      ...(todos?.length ? { todos } : {}),
     });
     this.pending = this.pending.catch(() => {}).then(async () => {
       if (this.path) {

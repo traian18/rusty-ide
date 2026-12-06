@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { BookText, FileCheck2, FolderGit2, Files, HeartPulse, Loader2, RefreshCw, type LucideIcon } from "lucide-react";
+import { BookText, FileCheck2, FolderGit2, Files, HeartPulse, Loader2, Microscope, RefreshCw, type LucideIcon } from "lucide-react";
 
 import { navigationRequest } from "../../architecture";
 import { useRepository } from "../../architecture/ui";
@@ -9,6 +9,7 @@ import { Button, Callout } from "../../../lib/ui";
 import { useWorkspaceStore } from "../../../store";
 import { healthClient, type HealthClient } from "../../health";
 import { CodeHealthPage } from "../../health/ui";
+import { InvestigationsPage } from "../../investigations/ui";
 import { specsClient as defaultSpecsClient, type SpecsClient } from "../../specs";
 import { SpecsPage, type SpecsLevel } from "../../specs/ui";
 import { docsClient as defaultDocsClient, type DocsClient } from "../../wiki";
@@ -38,6 +39,7 @@ const PAGES: { id: DashboardPage; label: string; icon: LucideIcon }[] = [
   { id: "docs", label: "Project documentation", icon: BookText },
   { id: "specs", label: "Specs", icon: FileCheck2 },
   { id: "health", label: "Code health", icon: HeartPulse },
+  { id: "investigations", label: "Investigations", icon: Microscope },
   { id: "files", label: "Files", icon: Files },
 ];
 
@@ -167,6 +169,10 @@ function Shell({ root, client, health, docs, specs, selector, workspace, openFil
     };
     // The workspace's files open by their path from the workspace folder.
     body = specsLevel === "workspace" && workspace ? <SpecsPage client={specs} root={workspace.root} workspace={specsWorkspace} level="workspace" openFile={(file, line) => openFile(navigationRequest(workspace.root, { file, line }).tab)} /> : <SpecsPage client={specs} root={root} workspace={specsWorkspace} openFile={(path, line) => open(path, line)} />;
+  } else if (page === "investigations") {
+    // Cases are the workspace's (its .rusty folder), whichever repository is selected.
+    const caseRoot = workspace?.root ?? root;
+    body = <InvestigationsPage root={caseRoot} openFile={(file) => openFile(navigationRequest(caseRoot, { file }).tab)} />;
   } else if (session.status === "opening") {
     body = (
       <div className={styles.centered} role="status">

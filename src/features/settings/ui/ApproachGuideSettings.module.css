@@ -1,0 +1,24 @@
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.84rem;
+}
+
+.row input[type="number"] {
+  width: 6rem;
+  padding: 0.25rem 0.4rem;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-input, transparent);
+  color: inherit;
+}
+
+.row input[type="checkbox"] {
+  accent-color: var(--accent-color);
+}
+
+.row:has(input:disabled) {
+  opacity: 0.55;
+}

@@ -27,9 +27,17 @@ pub enum StreamMessage {
     Result(Result<ExecutionResult, ExecutionError>),
 }
 
+/// The IDE's answer to a host tool call: its output and the hints the
+/// harness reads but the model never sees (spec 0003, T14).
+#[derive(Debug, Default)]
+pub struct HostReply {
+    pub output: Value,
+    pub hints: Vec<rusty_protocol::tools::ToolHint>,
+}
+
 pub struct HostBridge {
     outbound: mpsc::UnboundedSender<BridgeEvent>,
-    pending: Mutex<HashMap<String, oneshot::Sender<Result<Value, String>>>>,
+    pending: Mutex<HashMap<String, oneshot::Sender<Result<HostReply, String>>>>,
     /// A second, parallel correlation table for `call_streaming` --
     /// deliberately not reusing `pending` (a `oneshot::Sender` cannot
     /// deliver more than one value, and `HostWorkspace`/`HostToolExecutor`
@@ -68,6 +76,18 @@ impl HostBridge {
         input: Value,
         cancel: &CancellationToken,
     ) -> Result<Value, String> {
+        self.call_with_hints(tool, input, cancel)
+            .await
+            .map(|reply| reply.output)
+    }
+
+    /// Like `call`, keeping the hints the IDE sent with the output.
+    pub async fn call_with_hints(
+        &self,
+        tool: &str,
+        input: Value,
+        cancel: &CancellationToken,
+    ) -> Result<HostReply, String> {
         let call_id = format!("host-{}", self.next_call_id.fetch_add(1, Ordering::Relaxed));
         let (tx, rx) = oneshot::channel();
         self.pending.lock().unwrap().insert(call_id.clone(), tx);
@@ -101,8 +121,18 @@ impl HostBridge {
     /// matching `respondToRpc`'s own "duplicate/late response" tolerance
     /// on the sidecar side of the contract.
     pub fn complete(&self, call_id: &str, result: Result<Value, String>) {
+        self.complete_with_hints(call_id, result, Vec::new());
+    }
+
+    /// Like `complete`, with hints for the tool result (ignored on failure).
+    pub fn complete_with_hints(
+        &self,
+        call_id: &str,
+        result: Result<Value, String>,
+        hints: Vec<rusty_protocol::tools::ToolHint>,
+    ) {
         if let Some(tx) = self.pending.lock().unwrap().remove(call_id) {
-            let _ = tx.send(result);
+            let _ = tx.send(result.map(|output| HostReply { output, hints }));
         }
     }
 

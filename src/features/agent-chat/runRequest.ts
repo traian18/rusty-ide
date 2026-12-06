@@ -78,7 +78,8 @@ function flowSwitchingFor(turn: AgentTurn, plan: LaunchPlan): AgentChatInput["fl
 /** The conversation before this message, as the run is given it. */
 function runChatHistory(chatHistory: AgentMessage[], message: TurnMessage): AgentChatInput["chatHistory"] {
   return chatHistory
-    .filter((m) => m.id !== message.id && (m.role === "user" || m.role === "assistant"))
+    // A message sent while a run worked that the agent never read is not part of the conversation.
+    .filter((m) => m.id !== message.id && (m.role === "user" || m.role === "assistant") && m.steer !== "not_delivered")
     .map((m) => ({
       role: m.role,
       content: m.role === "user" && m.attachmentContext ? `${m.content}\n\n${m.attachmentContext}` : m.content,

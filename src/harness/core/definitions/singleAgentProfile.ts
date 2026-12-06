@@ -5,9 +5,17 @@
 // guidelines check runs `code_guidelines {gate: true}`, which fails while the
 // run's change introduced a guideline error (it passes when the project has
 // none), and rusty-core calls `update_todos` with no arguments, which fails
-// while the chat's task list has items pending or in progress. A failure is
-// sent back and the loop continues, at most `max_continuations` times; after
-// that the checks are waived so a stuck run still ends. A session where a
+// while the chat's task list has items pending or in progress; the
+// implementation check calls `update_todos {check: "implementation"}`, which
+// fails once when the request asks for an implementation and the run changed
+// only documentation (implementationGate.ts); and the
+// investigation check calls `investigation {op: "gate"}`, which fails while
+// the session's investigation (/investigate) is open: the run ends with it
+// concluded or paused for the user. A failure is
+// sent back and the loop continues `max_continuations` times, then up to
+// `progress_continuations` more while each round changed files (a long plan is
+// worked through, a run that only talks or asks stops); after that the checks
+// are waived so a stuck run still ends. A session where a
 // check cannot run (a spawned child without the tool) passes.
 //
 // `supervision.monitor` turns on rusty-core's run monitor: notes on tool

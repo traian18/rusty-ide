@@ -101,6 +101,22 @@ describe("CoreEngineClient", () => {
     });
   });
 
+  it("hostToolResult() sends hints next to the output", async () => {
+    invokeMock.mockResolvedValue(undefined);
+    const client = new CoreEngineClient();
+    const hints = [{ kind: "guideline_violation" as const, rule: "max-lines", path: "src/a.ts", severity: "warning" }];
+
+    await client.hostToolResult("session-1", "call-1", { ok: true, output: "edited", hints });
+
+    expect(invokeMock).toHaveBeenCalledWith("harness_host_tool_result", {
+      sessionId: "session-1",
+      callId: "call-1",
+      ok: true,
+      output: "edited",
+      hints,
+    });
+  });
+
   it("hostToolResult() sends the error as output on failure", async () => {
     invokeMock.mockResolvedValue(undefined);
     const client = new CoreEngineClient();

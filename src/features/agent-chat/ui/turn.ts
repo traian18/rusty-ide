@@ -78,6 +78,17 @@ export interface TurnState {
   /** Settled runs that still hold their session for a pending context summary: closing the
    * chat releases them. */
   heldRuns: Set<RunHandle<"agent_chat">>;
+  /** Messages sent while the run works that it has not read yet (see steerMessage.ts). */
+  steers: PendingSteer[];
+}
+
+/** A message sent to the running agent: its chat message, and the text the run was sent
+ * (`sent` false while the run has not started yet). */
+export interface PendingSteer {
+  messageId: string;
+  text: string;
+  toSend: string;
+  sent: boolean;
 }
 
 export function createTurnState(): TurnState {
@@ -112,6 +123,7 @@ export function createTurnState(): TurnState {
     continueTimer: null,
     visibility: emptyVisibility(),
     heldRuns: new Set(),
+    steers: [],
   };
 }
 

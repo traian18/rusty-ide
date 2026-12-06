@@ -11,6 +11,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
+import type { ToolHint } from "@rusty/harness-sdk";
 import type { HostToolHandler } from "../CoreHarness";
 import type { HostToolSpec } from "../SessionRecipe";
 
@@ -123,6 +124,16 @@ export function codeGuidelinesTool(workspaceRoot: string, activeRepository: stri
   };
 }
 
+/** One `guideline_violation` hint per violation the edit introduced, so the
+ * harness can hand over an approach guide when the same rule breaks again
+ * (spec 0003, T14). Not part of the text the model sees. */
+export function guidelineHints(result: ToolResult): ToolHint[] {
+  if (result.status !== "violations" && result.status !== "ok") return [];
+  return violationsIn(result)
+    .filter((v) => v.rule && v.path)
+    .map((v) => ({ kind: "guideline_violation" as const, rule: String(v.rule), path: v.path, severity: v.severity ?? "error" }));
+}
+
 /** The notice an edit's result ends with, or "" when the edit broke no guideline. */
 export function guidelineNotice(result: ToolResult): string {
   if (result.status !== "violations" && result.status !== "ok") return "";
@@ -204,7 +215,9 @@ export function withGuidelineNotices(handler: HostToolHandler, workspaceRoot: st
     const shown = brief && !briefed.sets.has(brief.key) ? brief.text : "";
     if (brief) briefed.sets.add(brief.key);
     const notice = `${shown}${result ? guidelineNotice(result) : ""}`;
-    return notice ? { ...outcome, output: `${outcome.output}${notice}` } : outcome;
+    const hints = result ? guidelineHints(result) : [];
+    const withHints = hints.length > 0 ? { ...outcome, hints: [...(outcome.hints ?? []), ...hints] } : outcome;
+    return notice ? { ...withHints, output: `${outcome.output}${notice}` } : withHints;
   };
 }
 

@@ -29,7 +29,7 @@ mod managed_models;
 mod managed_quota;
 mod managed_rpc;
 mod model_limits;
-mod recipe;
+pub(crate) mod recipe;
 pub mod repository_context;
 mod session;
 pub(crate) mod user_path;

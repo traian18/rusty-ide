@@ -38,8 +38,13 @@ core-harness = [
   "dep:rusty-code-analysis",
   "dep:rusty-code-health",
   "dep:rusty-guidelines",
+  "dep:rusty-skills",
   "dep:rusty-goals",
   "dep:rusty-infra-analysis",
+  "dep:rusty-investigation",
+  "dep:rusty-tool-debug",
+  "dep:rusty-tool-binary",
+  "dep:rusty-tool-trace",
   "dep:rusty-specs",
   "dep:rusty-context-repo",
   "dep:rusty-lang-api",
@@ -117,8 +122,13 @@ rusty-repo-wiki = { path = "../../rusty-core/crates/repo-wiki", optional = true 
 rusty-code-analysis = { path = "../../rusty-core/crates/code-analysis", optional = true }
 rusty-code-health = { path = "../../rusty-core/crates/code-health", optional = true }
 rusty-guidelines = { path = "../../rusty-core/crates/guidelines", optional = true }
+rusty-skills = { path = "../../rusty-core/crates/skills", optional = true }
 rusty-goals = { path = "../../rusty-core/crates/goals", optional = true }
 rusty-infra-analysis = { path = "../../rusty-core/crates/infra-analysis", optional = true }
+rusty-investigation = { path = "../../rusty-core/crates/investigation", optional = true }
+rusty-tool-debug = { path = "../../rusty-core/crates/tool-debug", optional = true }
+rusty-tool-binary = { path = "../../rusty-core/crates/tool-binary", optional = true }
+rusty-tool-trace = { path = "../../rusty-core/crates/tool-trace", optional = true }
 rusty-specs = { path = "../../rusty-core/crates/specs", optional = true }
 rusty-tool-repo = { path = "../../rusty-core/crates/tool-repo", optional = true }
 rusty-lang-api = { path = "../../rusty-core/crates/lang-api", optional = true }

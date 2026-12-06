@@ -31,6 +31,7 @@ pub const PARTS: &[Part] = &[
     Part { path: "runs/", shared: false, holds: "event logs of agent and workflow runs" },
     Part { path: "goals/", shared: false, holds: "goal loops (/goal): each goal's targets, plan, measurements and journal; <id>.checkpoint.json names the snapshot the running pass started from" },
     Part { path: "findings/", shared: false, holds: "long answers the agent saved as documents" },
+    Part { path: "investigations/", shared: false, holds: "reverse-engineering and debugging case files (/investigate): each one's hypotheses, evidence and behaviour model (case.md), with long outputs under evidence/" },
     Part { path: "metrics/", shared: false, holds: "usage and code health history" },
     Part { path: "observability/", shared: false, holds: "traces of model and tool calls" },
     Part { path: "notepad.txt", shared: false, holds: "the notepad" },

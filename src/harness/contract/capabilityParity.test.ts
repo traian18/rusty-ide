@@ -8,6 +8,6 @@ import { CAPABILITY_NAMES } from "./capabilities";
 // wire protocol out of the contract" check globs *.ts, not *.test.ts).
 describe("CapabilityMap / AGENT_CAPABILITIES parity", () => {
   it("names the sidecar's nine capabilities plus the ones that never ran on it", () => {
-    expect([...CAPABILITY_NAMES].sort()).toEqual([...AGENT_CAPABILITIES, "wiki_page"].sort());
+    expect([...CAPABILITY_NAMES].sort()).toEqual([...AGENT_CAPABILITIES, "wiki_page", "author_guide"].sort());
   });
 });

@@ -1,0 +1,41 @@
+.guide {
+  border-left: 3px solid var(--color-status-info, var(--accent-color));
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--color-status-info, var(--accent-color)) 6%, transparent);
+  font-size: 0.8rem;
+}
+
+.withheld {
+  border-left-color: var(--color-border-subtle);
+  background-color: transparent;
+  opacity: 0.85;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+.title {
+  font-family: var(--font-mono, monospace);
+}
+
+.version {
+  margin-left: auto;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.body {
+  padding: 0 0.75rem 0.6rem;
+}
+
+.reason {
+  margin: 0 0 0.4rem;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}

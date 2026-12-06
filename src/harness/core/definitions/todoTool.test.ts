@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HostToolCall } from "../CoreHarness";
-import { chatTodoScope, clearTodos, openTodosReminder, stepTodoScope, todosFor, updateTodosTool, type TodoLists } from "./todoTool";
+import { chatTodoScope, clearTodos, openTodosReminder, restoreTodos, stepTodoScope, todosFor, updateTodosTool, type TodoLists } from "./todoTool";
 
 const signal = new AbortController().signal;
 
@@ -17,7 +17,7 @@ describe("update_todos", () => {
       { content: "Add endpoint", status: "in_progress" },
       { content: "Write tests", status: "pending" },
     ] }, signal);
-    expect(result).toEqual({ ok: true, output: "Task list saved: 2 of 2 still open." });
+    expect(result).toEqual({ ok: true, output: "Task list saved: 2 of 2 still open. Continue with the first open item." });
     expect(todosFor("chat-1")).toHaveLength(2);
     expect(todosFor("chat-2")).toEqual([]);
     expect(onEvent).toHaveBeenCalledWith({ kind: "progress", content: "▶ Add endpoint\n☐ Write tests" });
@@ -119,5 +119,54 @@ describe("update_todos", () => {
       { kind: "plan", todos: [{ content: "Read the spec", status: "in_progress" }], step: { key: "analyze:s-1", name: "Analyze" } },
       { kind: "plan", todos: [{ content: "Read the spec", status: "completed" }] },
     ]);
+  });
+  it("plans subtasks under their parent: the parent is done when they are, and only leaves hold the turn", async () => {
+    const tool = updateTodosTool(chatTodoScope("chat-1"), () => {});
+    await tool({ todos: [
+      { content: "Contract schemas in docs/api/openapi.yaml", status: "completed" },
+      { content: "Attendance commands", status: "pending", level: 1, done_when: "validate_contract.py passes" },
+      { content: "Timesheet commands", status: "completed", level: 1 },
+    ] }, signal);
+    expect(todosFor("chat-1").map((todo) => todo.status)).toEqual(["pending", "pending", "completed"]);
+    expect(await tool({}, signal)).toMatchObject({ ok: false, error: expect.stringContaining("- [pending] Attendance commands") });
+    expect(await tool({}, signal)).not.toMatchObject({ error: expect.stringContaining("Contract schemas") });
+    await tool({ todos: [
+      { content: "Contract schemas in docs/api/openapi.yaml", status: "pending" },
+      { content: "Attendance commands", status: "completed", level: 1 },
+      { content: "Timesheet commands", status: "completed", level: 1 },
+    ] }, signal);
+    expect(todosFor("chat-1")[0].status).toBe("completed");
+    expect(await tool({}, signal)).toMatchObject({ ok: true });
+  });
+
+  it("records decisions with their choice, and hands outside items over without holding the turn", async () => {
+    const tool = updateTodosTool(chatTodoScope("chat-1"), () => {});
+    expect(await tool({ todos: [{ content: "Pick the capacity limits", status: "completed", kind: "decision" }] }, signal))
+      .toMatchObject({ ok: false, error: expect.stringContaining("has no note") });
+    expect(await tool({ todos: [{ content: "Legal review", status: "pending", kind: "outside" }] }, signal))
+      .toMatchObject({ ok: false, error: expect.stringContaining("no note") });
+    await tool({ todos: [
+      { content: "Pick the capacity limits", status: "completed", kind: "decision", note: "500 employees, 31-day calendar: the recommended option" },
+      { content: "Legal review of retention", status: "pending", kind: "outside", note: "Legal signs off the 5-year retention" },
+    ] }, signal);
+    expect(await tool({}, signal)).toMatchObject({ ok: true, output: expect.stringContaining("- Legal review of retention: Legal signs off the 5-year retention") });
+    expect(openTodosReminder("chat-1")).toBe("");
+  });
+
+  it("counts work moved outside the workspace during the run as dropped", async () => {
+    const tool = updateTodosTool(chatTodoScope("chat-1"), () => {});
+    await tool({ todos: [{ content: "MySQL locking spike", status: "pending" }, { content: "PDF engine spike", status: "pending" }] }, signal);
+    await tool({ todos: [
+      { content: "MySQL locking spike", status: "pending", kind: "outside", note: "ops" },
+      { content: "PDF engine spike", status: "pending", kind: "outside", note: "someone" },
+    ] }, signal);
+    expect(await tool({}, signal)).toMatchObject({ ok: false, error: expect.stringContaining("You cancelled or moved outside 2 task list items") });
+  });
+
+  it("puts back a plan saved with the conversation", () => {
+    expect(restoreTodos("chat-1", [{ content: "Write tests", status: "pending", level: 0 }, { content: "Unit", status: "pending", level: 1 }])).toHaveLength(2);
+    expect(openTodosReminder("chat-1")).toContain("  ☐ Unit");
+    expect(restoreTodos("chat-1", "garbage")).toEqual([]);
+    expect(todosFor("chat-1")).toEqual([]);
   });
 });

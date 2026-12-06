@@ -18,6 +18,10 @@ export interface Message {
   pinned?: boolean;
   /** "response", "activity" or "query"; messages saved before phases existed have none. */
   phase?: string;
+  /** For a `steer` message: waiting for the agent's next step, read by it, or given back. */
+  steer?: "pending" | "delivered" | "not_delivered";
+  /** For a `guide` message: which approach guide, and why it came. */
+  guide?: { id: string; version?: number; trigger: string; detail: string; withheld?: string };
 }
 
 export interface SubagentActivity {

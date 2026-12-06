@@ -3,9 +3,7 @@
 
 import type { AgentEvent, AgentEventEnvelope, PermissionDecision, ToolCall, ToolResultSummary } from "@rusty/harness-sdk";
 import type { CapabilityEvent, CapabilityInput, CapabilityName, RunHandle, RunHost, RunOutcome } from "../../contract";
-import type { ExecutionOrigin } from "../../../features/observability";
-import { executionObservability } from "../../../features/observability";
-import { trajectories } from "../../../features/observability";
+import { executionObservability, trajectories, type ExecutionOrigin } from "../../../features/observability";
 import type { CoreCapabilityDefinition, ExecutionAnswerer, HostToolHandler, RunContext } from "../CoreHarness";
 import { compactionRecipe } from "../contextCompaction";
 import type { ContextCompactionRunConfig, DecideToolRunConfig } from "../decideToolConfig";
@@ -13,8 +11,9 @@ import type { BridgeEvent, CoreEngine } from "../engine/CoreEngineClient";
 import { changedPathsFromTool } from "../fileChangeTracking";
 import { appliedModel } from "../appliedModels";
 import { CONTINUE_AGENT_PROMPT, IncompleteAgentRun } from "../incompleteAgentRun";
-import type { ExecutionParams, SessionRecipe } from "../SessionRecipe";
-import { withSecretShieldPolicy } from "../SessionRecipe";
+import { withSecretShieldPolicy, type ExecutionParams, type SessionRecipe } from "../SessionRecipe";
+import { RunApproaches } from "./runApproaches";
+import { steerSession, stopSession } from "./sessionControl";
 import { toolDecisionObserver } from "../toolDecisionObserver";
 import { createTranscript } from "../transcript";
 import {
@@ -95,10 +94,9 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   private conversation: Conversation | undefined;
   // Only advanced by definition.onCompleted's own retry decision (1 without onCompleted).
   private attempt = 1;
-  // Built lazily, on the first host_tool_call this run needs to answer, and
-  // cached for the rest of the run -- see hostTools's own doc comment on why
-  // this must not be rebuilt per call.
+  // Built on the first host_tool_call and kept for the run (see hostTools's doc comment).
   private toolHandlers: Record<string, HostToolHandler> | undefined;
+  private readonly approaches = new RunApproaches(() => this.runId, () => this.input, () => this.capability);
   /** Request estimates and compaction activity, and the session's life after settling. */
   private readonly visibility = new RunContextVisibility({
     engine: () => this.engine,
@@ -135,7 +133,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   /** Starts the session and returns the run's handle. */
   start(): RunHandle<K> {
     void this.open();
-    return { runId: this.runId, started: this.started, done: this.done, cancel: () => this.cancel() };
+    return { runId: this.runId, started: this.started, done: this.done, cancel: () => this.cancel(), steer: (text) => steerSession(this, this.started, Boolean(this.workflow.spec), text) };
   }
 
   get signal(): AbortSignal {
@@ -184,13 +182,8 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
     // After settling, cancelling releases what the run still holds for pending summaries.
     if (this.settled) return this.visibility.release();
     this.controller.abort();
-    if (this.currentSession) void this.stopSession(this.currentSession).catch(ignoreFailure("cancelling the session"));
+    if (this.currentSession) void stopSession(this.engine, Boolean(this.workflow.spec), this.currentSession).catch(ignoreFailure("cancelling the session"));
     this.settle({ status: "cancelled" });
-  }
-
-  private stopSession(id: string): Promise<void> {
-    if (this.workflow.spec && this.engine.workflowControl) return this.engine.workflowControl(id, { type: "cancel" });
-    return this.engine.mutate(id, { type: "cancel" });
   }
 
   // --- opening the session -------------------------------------------------
@@ -199,7 +192,8 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   private async open(): Promise<void> {
     try {
       const base = this.definition.recipe!(this.input);
-      const recipe = withAutoMode(this.withRunSettings(withSecretShieldPolicy(await enrichedRecipe(this.definition, base, this.input, this.host, this.controller.signal))), Boolean(this.workflow.spec));
+      const recipe = withAutoMode(this.withRunSettings(this.approaches.recipe(withSecretShieldPolicy(await enrichedRecipe(this.definition, base, this.input, this.host, this.controller.signal)))), Boolean(this.workflow.spec));
+      this.approaches.bind(recipe);
       this.conversation = conversationFor(this.capability, this.input);
       // Keyed without the per-run brief (project, active spec), which may differ between messages.
       const opened = await openSession({
@@ -291,7 +285,9 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
     BehaviorRuleFired: (fired) => this.log(BEHAVIOR_LOGS.BehaviorRuleFired(fired)),
     ToolCallDenied: (denied) => this.log(BEHAVIOR_LOGS.ToolCallDenied(denied)),
     CompletionGateEvaluated: (gate) => this.log(BEHAVIOR_LOGS.CompletionGateEvaluated(gate)),
+    UserInputDelivered: ({ text }) => this.onEvent({ kind: "steer_delivered", text } as CapabilityEvent<K>),
     ...supervisionHandlers((message) => this.log(message), (event) => this.onEvent(event as CapabilityEvent<K>)),
+    ...this.approaches.handlers((message) => this.log(message), (event) => this.onEvent(event as CapabilityEvent<K>)),
   };
 
   /** `step`: from a workflow step's session, whose requests are never the chat's own. */
@@ -442,7 +438,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   }
 
   private hostToolHandlers(): Record<string, HostToolHandler> {
-    this.toolHandlers ??= this.definition.hostTools ? this.definition.hostTools(this.input, this.host, this.context, this.onEvent) : {};
+    this.toolHandlers ??= this.approaches.withHelper(this.definition.hostTools ? this.definition.hostTools(this.input, this.host, this.context, this.onEvent) : {});
     return this.toolHandlers;
   }
 

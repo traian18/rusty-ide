@@ -19,6 +19,11 @@ describe("Workflow Author instructions", () => {
     expect(WORKFLOW_AUTHOR_PROMPT).toContain("You never run workflows");
   });
 
+  it("tells the author to name only approach guides the catalog lists", () => {
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain('"approaches"?: ["<guide id>"]');
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain("Use only ids that workflow_catalog lists under approach_guides; never invent one");
+  });
+
   it("carries the design rules, the step template and the review checklist", () => {
     for (const section of ["## How you work", "## Engine facts", "## Design rules", "## Writing a step's instructions", "## Reviewing a workflow", "## Saving", "## Reporting"]) {
       expect(WORKFLOW_AUTHOR_PROMPT).toContain(section);

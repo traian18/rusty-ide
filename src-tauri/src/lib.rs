@@ -1,4 +1,6 @@
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
+#[cfg(feature = "core-harness")]
+mod approaches;
 mod check_fingerprint;
 mod dir_listing;
 mod fs_watch;
@@ -7,6 +9,8 @@ mod git;
 mod goals;
 #[cfg(feature = "core-harness")]
 mod harness;
+#[cfg(feature = "core-harness")]
+mod investigations;
 mod notifications;
 mod observability_store;
 mod project_search;
@@ -1456,6 +1460,20 @@ pub fn run() {
             goals::commands::goal_control,
             #[cfg(feature = "core-harness")]
             goals::commands::goal_list,
+            #[cfg(feature = "core-harness")]
+            investigations::investigations_list,
+            #[cfg(feature = "core-harness")]
+            investigations::investigations_load,
+            #[cfg(feature = "core-harness")]
+            approaches::commands::approaches_list,
+            #[cfg(feature = "core-harness")]
+            approaches::commands::approaches_rank,
+            #[cfg(feature = "core-harness")]
+            approaches::commands::approaches_texts,
+            #[cfg(feature = "core-harness")]
+            approaches::outcomes::approaches_record_outcome,
+            #[cfg(feature = "core-harness")]
+            approaches::outcomes::approaches_outcomes,
             #[cfg(feature = "core-harness")]
             specs::commands::specs_overview,
             #[cfg(feature = "core-harness")]

@@ -8,7 +8,9 @@
 //! `workspace.binding` (host-routed vs. real disk) and `host_tools`
 //! (IDE-implemented tools, distinct from rusty-core's own built-in ones).
 
+mod approach_layers;
 mod compaction;
+mod investigation_tools;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -164,6 +166,10 @@ pub struct SessionRecipe {
     pub mcp_servers: Vec<McpServerSpec>,
     #[serde(default)]
     pub skills: Option<SkillsSpec>,
+    /// Approach guide delivery settings. Set means guides are on: the guide
+    /// folders and languages `skills` leaves empty are filled in here.
+    #[serde(default)]
+    pub approaches: Option<rusty_protocol::approaches::ApproachSettings>,
     /// Registers rusty-core's own built-in `web_fetch` tool (`harness-tool-
     /// web`, SSRF-guarded, HTML-to-text) directly into this session's
     /// registry -- unlike `host_tools`, this never round-trips through
@@ -254,8 +260,18 @@ pub async fn build_session_builder(
     builder = builder.context_provider_with_backend(move |backend| {
         compaction_provider(&compaction, windows, backend, summary_model)
     });
-    if let Some(spec) = recipe.skills {
+    if let Some(mut spec) = recipe.skills {
+        if recipe.approaches.is_some() {
+            complete_guide_layers(
+                &mut spec,
+                &recipe.workspace.root,
+                recipe.repository_state.as_ref(),
+            );
+        }
         builder = builder.skills(skills_config_from_spec(spec, &recipe.workspace.root));
+    }
+    if let Some(settings) = recipe.approaches {
+        builder = builder.approaches(settings);
     }
 
     builder = builder.workspace(session_workspace(&recipe.workspace, &bridge));
@@ -270,6 +286,12 @@ pub async fn build_session_builder(
     );
 
     let registry = host_tool_registry(recipe.host_tools, &bridge);
+    // The case file and the debugger, for a skill that grants them.
+    investigation_tools::register(
+        &registry,
+        recipe.execution_policy.as_ref(),
+        &recipe.workspace.root,
+    );
     // Discovery belongs to the harness so disallowed servers are never started.
     for spec in recipe.mcp_servers {
         builder = builder.optional_mcp_server(mcp_config_from_spec(spec));
@@ -282,9 +304,38 @@ pub async fn build_session_builder(
         recipe.enable_web_fetch,
         recipe.enable_agent_spawn,
     );
-
-    Ok(builder.tools(Arc::new(registry)))
+    Ok(builder
+        .delegatable_tools(DELEGATABLE_TOOLS.iter().map(|name| name.to_string()))
+        .ask_tools(
+            investigation_tools::ASK_TOOLS
+                .iter()
+                .map(|name| name.to_string()),
+        )
+        .tools(Arc::new(registry)))
 }
+
+/// What `agent_spawn` may hand a subagent: reading and searching the
+/// workspace, the repository tools, the web, and the session's case file.
+/// Never writes, commands or questions to the user. A tool the session's
+/// own policy turned off stays off. A tracer child may drive the run the
+/// lead started (`debug`, `trace`); starting one asks the user, so stays
+/// with the lead, and the supervisor lets one such child run at a time.
+const DELEGATABLE_TOOLS: &[&str] = &[
+    "read_file",
+    "list_files",
+    "search_codebase",
+    "repo_context",
+    "repo_overview",
+    "repo_symbol",
+    "repo_health",
+    "repo_risk",
+    "repo_wiki",
+    "web_fetch",
+    "investigation",
+    "binary",
+    "debug",
+    "trace",
+];
 
 /// A session on the recipe's integration, or on the IDE itself for `"host"`.
 fn base_builder(
@@ -498,19 +549,31 @@ fn interpolate_env_vars(input: &str) -> String {
     result
 }
 
-/// Converts the wire-serializable `SkillsSpec` into the engine's real
-/// `SkillsConfig`. Copied from `apps/harnessd/src/handler.rs`'s
-/// `skills_config_from_spec`, including its reasoning for taking
-/// `workspace_root` as a separate argument rather than trusting a second
-/// copy on the spec itself.
+/// Adds the user, workspace and repository guide folders and the
+/// repositories' languages to a skills request with guides on.
+pub(crate) fn complete_guide_layers(
+    spec: &mut SkillsSpec,
+    workspace: &std::path::Path,
+    repositories: Option<&crate::repository::RepositoryState>,
+) {
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(std::path::PathBuf::from);
+    let roots: Vec<std::path::PathBuf> = repositories
+        .and_then(|state| {
+            state
+                .directory()
+                .repositories(&workspace.to_string_lossy())
+                .ok()
+        })
+        .map(|repos| repos.iter().map(|repo| repo.root.clone()).collect())
+        .unwrap_or_default();
+    approach_layers::complete(spec, workspace, home.as_deref(), &roots);
+}
+
+/// See [`SkillsConfig::from_spec`].
 fn skills_config_from_spec(spec: SkillsSpec, workspace_root: &std::path::Path) -> SkillsConfig {
-    SkillsConfig {
-        workspace_root: spec
-            .include_workspace_dir
-            .then(|| workspace_root.to_path_buf()),
-        include_user_dir: spec.include_user_dir,
-        extra_roots: spec.roots,
-    }
+    SkillsConfig::from_spec(spec, workspace_root)
 }
 
 #[cfg(test)]
@@ -518,7 +581,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_single_agent_profile_is_a_valid_profile_with_a_guidelines_and_todo_gate() {
+    fn the_single_agent_profile_is_a_valid_profile_with_guidelines_todo_implementation_and_investigation_gates(
+    ) {
         let document: serde_json::Value = serde_json::from_str(include_str!(
             "../../../src/harness/core/definitions/singleAgentProfile.json"
         ))
@@ -532,10 +596,20 @@ mod tests {
             .iter()
             .map(|c| c["evaluator"]["tool"].as_str().unwrap())
             .collect();
-        assert_eq!(tools, ["code_guidelines", "update_todos"]);
+        assert_eq!(
+            tools,
+            [
+                "code_guidelines",
+                "update_todos",
+                "update_todos",
+                "investigation"
+            ]
+        );
         assert_eq!(checks[0]["evaluator"]["args"]["gate"], true);
+        assert_eq!(checks[2]["evaluator"]["args"]["check"], "implementation");
+        assert_eq!(checks[3]["evaluator"]["args"]["op"], "gate");
         for check in checks {
-            // Neither may fail a run because it could not run.
+            // None may fail a run because it could not run (a chat without the tool).
             assert_eq!(check["error_policy"], "pass");
             assert_eq!(check["waive_when_exhausted"], true);
         }
@@ -639,6 +713,28 @@ mod tests {
         assert_eq!(policy.allowed_mcp_servers, vec!["docs"]);
         value["execution_policy"]["enabled_tools"] = serde_json::json!("all");
         assert!(serde_json::from_value::<SessionRecipe>(value).is_err());
+    }
+
+    #[test]
+    fn subagents_may_be_handed_reads_the_case_file_and_a_run_but_never_writes_or_commands() {
+        assert!(DELEGATABLE_TOOLS.contains(&"read_file"));
+        assert!(DELEGATABLE_TOOLS.contains(&"investigation"));
+        assert!(DELEGATABLE_TOOLS.contains(&"binary"));
+        assert!(
+            DELEGATABLE_TOOLS.contains(&"debug") && DELEGATABLE_TOOLS.contains(&"trace"),
+            "a tracer child drives the lead's run"
+        );
+        for tool in [
+            "write_file",
+            "edit_file",
+            "run_command",
+            "run_check",
+            "ask_user_question",
+            "debug_start",
+            "trace_start",
+        ] {
+            assert!(!DELEGATABLE_TOOLS.contains(&tool), "{tool}");
+        }
     }
 
     #[test]

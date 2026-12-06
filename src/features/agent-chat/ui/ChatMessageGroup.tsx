@@ -7,6 +7,7 @@ import { Check, Copy, FileText, Folder, Pin } from "lucide-react";
 import type { ChatSearchMatch } from "../../../lib/ui/chatSearch";
 import { AgentActivityCard } from "./SubagentActivityPanel";
 import { ChatMessageContent } from "./ChatMessageContent";
+import { GuideItem } from "./GuideItem";
 import { AgentTurn, type TurnItem } from "./AgentTurn";
 import { formatTimestamp, type ChatGroup } from "../chatGroups";
 import type { Message, SubagentActivity } from "../chatTypes";
@@ -107,6 +108,13 @@ function PinButton({ message, onTogglePin }: { message: Message; onTogglePin: (m
 
 export function MessageBody({ message, context }: { message: Message; context: MessageRenderContext }) {
   const { registerMessage, activeMessageId, onTogglePin } = context;
+  if (message.phase === "guide" && message.guide) {
+    return (
+      <div ref={(element) => registerMessage(message.id, element)} data-message-id={message.id} id={`chat-message-${message.id}`} className={styles.groupedItem}>
+        <GuideItem message={{ ...message, guide: message.guide }} onLinkClick={context.onLinkClick} />
+      </div>
+    );
+  }
   const streaming = message.role === "assistant" && message.id === context.streamingAnswerId;
   // An answer is copied once it is written; a pin works on questions and answers alike.
   const copyable = message.role === "assistant" && !streaming && message.content.trim().length > 0;
@@ -147,10 +155,18 @@ function ConsoleMessage({ message, phase, live }: { message: Message; phase?: st
 }
 
 /** The header label and styling of a group, by who wrote it and its phase. */
-function groupStyle(isUser: boolean, phase: string | undefined): { label: string; className: string } {
+const STEER_LABELS: Record<NonNullable<Message["steer"]>, string> = {
+  pending: "Sent while working · waiting for the agent's next step",
+  delivered: "Sent while working · read by the agent",
+  not_delivered: "Sent while working · not read (back in the chat box)",
+};
+
+function groupStyle(isUser: boolean, phase: string | undefined, steer?: Message["steer"]): { label: string; className: string } {
+  if (isUser && phase === "steer") return { label: STEER_LABELS[steer ?? "pending"], className: styles.userMessage };
   if (isUser) return { label: "Input Query", className: styles.userMessage };
   if (phase === "response") return { label: "Response", className: `${styles.agentMessage} ${styles.responseMessage}` };
   if (phase === "supervisor") return { label: "Supervisor", className: `${styles.agentMessage} ${styles.supervisorMessage}` };
+  if (phase === "guide") return { label: "Approach guide", className: `${styles.agentMessage} ${styles.activityMessage}` };
   if (phase === "activity") return { label: "Activity Update", className: `${styles.agentMessage} ${styles.activityMessage}` };
   return { label: "Input Query", className: styles.agentMessage };
 }
@@ -194,7 +210,7 @@ function GroupedMessage({ message, first, context }: { message: Message; first: 
 
 function MessageGroup({ group, context }: { group: Extract<ChatGroup, { type: "messages" }>; context: MessageRenderContext }) {
   const { isUser, messages } = group;
-  const { label, className } = groupStyle(isUser, group.phase);
+  const { label, className } = groupStyle(isUser, group.phase, messages[0]?.steer);
   const firstFormattedTime = formatTimestamp(messages[0]?.timestamp || "");
   return (
     <div className={`${styles.message} ${className}`}>

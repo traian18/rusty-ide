@@ -54,16 +54,22 @@ impl ToolExecutor for HostToolExecutor {
         cancel: CancellationToken,
     ) -> Result<ToolResult, ToolError> {
         let tool_name = self.descriptor.id.as_str().to_string();
-        match self.bridge.call(&tool_name, input.arguments, &cancel).await {
-            Ok(output) => Ok(ToolResult {
+        match self
+            .bridge
+            .call_with_hints(&tool_name, input.arguments, &cancel)
+            .await
+        {
+            Ok(reply) => Ok(ToolResult {
                 call_id: tool_name,
-                output,
+                output: reply.output,
                 is_error: false,
+                hints: reply.hints,
             }),
             Err(reason) => Ok(ToolResult {
                 call_id: tool_name,
                 output: json!({ "error": reason }),
                 is_error: true,
+                hints: Vec::new(),
             }),
         }
     }
@@ -155,6 +161,38 @@ mod tests {
             .expect("infrastructure-level Err was not expected");
         assert!(!result.is_error);
         assert_eq!(result.output, json!({"answer": "opus"}));
+    }
+
+    #[tokio::test]
+    async fn hints_sent_with_the_output_reach_the_tool_result_only() {
+        use rusty_protocol::tools::ToolHint;
+        let (tx, mut outbound) = mpsc::unbounded_channel();
+        let bridge = Arc::new(HostBridge::new(tx));
+        let executor = HostToolExecutor::new(descriptor("write"), bridge.clone());
+        let execute_future = executor.execute(
+            ToolInput {
+                arguments: json!({"path": "src/a.rs"}),
+            },
+            CancellationToken::new(),
+        );
+        tokio::pin!(execute_future);
+        let event = tokio::select! {
+            event = outbound.recv() => event.expect("a HostToolCall"),
+            _ = &mut execute_future => panic!("resolved before it was answered"),
+        };
+        let BridgeEvent::HostToolCall { call_id, .. } = event else {
+            panic!("expected a HostToolCall event");
+        };
+        let hint = ToolHint::GuidelineViolation {
+            rule: "max-function-lines".into(),
+            path: "src/a.rs".into(),
+            severity: "warning".into(),
+        };
+        bridge.complete_with_hints(&call_id, Ok(json!({"ok": true})), vec![hint.clone()]);
+
+        let result = execute_future.await.expect("no infrastructure error");
+        assert_eq!(result.output, json!({"ok": true}));
+        assert_eq!(result.hints, vec![hint]);
     }
 
     #[tokio::test]

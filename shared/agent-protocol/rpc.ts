@@ -106,5 +106,6 @@ export interface CommandPermissionRequest {
 export interface AgentQuestion {
   requestId: string;
   question: string;
-  options: Array<{ label: string; description?: string }>;
+  /** The agent's worked-out answers; exactly one is `recommended` (Auto mode takes it). */
+  options: Array<{ label: string; description?: string; recommended?: boolean }>;
 }

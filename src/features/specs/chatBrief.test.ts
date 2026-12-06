@@ -41,5 +41,6 @@ describe("spec chat text", () => {
     expect(text).toContain("- T8 Task 8 (R1 (C1))\n- … and 2 more");
     expect(text).toContain("1 open question.");
     expect(text).toContain('spec_context with {"change": "0001-albums"}');
+    expect(text).toContain("This is background, not a task");
   });
 });

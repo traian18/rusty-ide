@@ -98,6 +98,11 @@ pub enum WorkflowControl {
         #[serde(default)]
         text: Option<String>,
     },
+    /// A message the user sent while the workflow runs: it joins the running
+    /// step's agent conversation at its next step (or the next agent step's).
+    Steer {
+        text: String,
+    },
 }
 
 /// How a workflow run is started, chosen by the user at run time.
@@ -329,6 +334,13 @@ impl HarnessState {
                     by: rusty_engine::Responder::User,
                 };
                 handle.resolve_input(request_id, response).await
+            }
+            WorkflowControl::Steer { text } => {
+                let input = rusty_protocol::commands::UserInput {
+                    text,
+                    attachments: Vec::new(),
+                };
+                handle.steer(input).await
             }
         };
         result.map_err(|error| error.to_string())

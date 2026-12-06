@@ -97,6 +97,7 @@ import { analyzeProject, formatProjectBrief } from "../projectInfo";
 import { scanProject } from "../projectScan";
 import { PROJECT_INFO_TOOL, projectInfoTool } from "./projectInfoTool";
 import { REPO_AGENT_GUIDES, REPO_AGENT_TOOLS, repoAgentTool, repositoryToolsSection } from "./repoAgentTools";
+import { authorGuideCatalog } from "./approachFindTool";
 import { codeGuidelinesTool, newGuidelineBriefs, withGuidelineNotices, type GuidelineBriefs } from "./guidelinesTool";
 import { countingEdits, PassCheckLog, recordingChecks } from "./passChecks";
 import { SPEC_CONTEXT_GUIDE, SPEC_CONTEXT_TOOL, specContextTool } from "./specContextTool";
@@ -114,8 +115,9 @@ import { JOB_OUTPUT_TOOL, backgroundable, runJobs, withJobNotices } from "./comm
 import { runWebSearch, type WebSearchApiKeys, type WebSearchOptions } from "./webSearch";
 import { workingMethod } from "./agentWorkingMethod";
 import { SINGLE_AGENT_PROFILE } from "./singleAgentProfile";
-import { UPDATE_TODOS_GUIDE, UPDATE_TODOS_TOOL, chatTodoScope, openTodosReminder, stepTodoScope, updateTodosTool, type TodoLists } from "./todoTool";
-import { autoQuestionReply, isAutoMode } from "../../autoMode";
+import { UPDATE_TODOS_GUIDE, UPDATE_TODOS_TOOL, withImplementationCheck, chatTodoScope, openTodosReminder, stepTodoScope, todosFor, updateTodosTool, type TodoLists } from "./todoTool";
+import { ASK_USER_QUESTION_GUIDE, ASK_USER_QUESTION_TOOL, QUESTIONS_RULE, askUserQuestionTool } from "./askQuestionTool";
+import { withPlanFirst } from "./planFirst";
 
 function asMcpServerConfigs(value: unknown): McpServerConfig[] {
   return Array.isArray(value) ? value.filter((v): v is McpServerConfig => !!v && typeof v === "object" && typeof (v as McpServerConfig).name === "string") : [];
@@ -247,30 +249,6 @@ const REPORT_PROGRESS_TOOL: HostToolSpec = {
   },
 };
 
-const ASK_USER_QUESTION_TOOL: HostToolSpec = {
-  name: "ask_user_question",
-  description: "Ask the user a focused question when a product or implementation choice blocks progress. Offer 2-4 concrete suggestions whenever possible.",
-  input_schema: {
-    type: "object",
-    properties: {
-      question: { type: "string", description: "The concise question to show the user." },
-      options: {
-        type: "array",
-        items: {
-          type: "object",
-          properties: {
-            label: { type: "string", description: "Short selectable answer." },
-            description: { type: "string", description: "Optional trade-off or explanation." },
-          },
-          required: ["label"],
-        },
-        description: "Optional 2-4 suggested answers.",
-      },
-    },
-    required: ["question"],
-  },
-};
-
 const TOOL_DESCRIPTIONS: Record<string, string> = {
   read_file: '- \'read_file\': Read any file in the workspace (input: {"path": "file/path"}).',
   edit_file: '- \'edit_file\': Change part of an existing file by replacing one exact piece of its text. Use it for every change to an existing file (input: {"path": "file/path", "old_string": "exact text to replace", "new_string": "replacement", "replace_all"?: true}).',
@@ -292,7 +270,7 @@ const TOOL_DESCRIPTIONS: Record<string, string> = {
   ...REPO_AGENT_GUIDES,
   report_progress: "- 'report_progress': Publish a brief progress update and the action you take next; then take it.",
   update_todos: UPDATE_TODOS_GUIDE,
-  ask_user_question: "- 'ask_user_question': Pause for a focused user decision, optionally with selectable suggestions.",
+  ask_user_question: ASK_USER_QUESTION_GUIDE,
   web_fetch: "- 'web_fetch': Fetch the contents of a URL when the user references external documentation or a webpage.",
   agent_spawn: "- 'agent_spawn': Delegate a bounded, read-only investigation or review to an independent subagent; multiple calls in one turn run concurrently.",
 };
@@ -437,14 +415,14 @@ ${fileGuidelines}${projectGuideline}${styleGuideline}${checkGuideline}
 - Once done, summarize the changes you made.
 - For an analysis or overview request, deliver the findings directly in chat. Only create a document file if requested or if the response is too long for the chat (below). A progress update or promise to provide an answer is not a final answer.
 ${longResponseGuideline(toolNames)}
-- When a material product, UX, or architecture decision cannot be inferred safely, call 'ask_user_question' instead of guessing. Keep questions focused and offer concrete options with their trade-offs.${repositoryToolsSection(toolNames)}
+${QUESTIONS_RULE}${repositoryToolsSection(toolNames)}
 `;
 
   const method = workingMethod(toolNames, { planOnly: input.planOnly, workflow: Boolean(input.workflow) });
   return `${defaultSystemPrompt}${method ? `\n${method}\n` : ""}${skillGuidance}${taskDependencySection}
 ${finishingSection(input, toolNames)}${progressSection(toolNames)}
 Questions:
-- When a material product, UX, or architecture decision cannot be inferred safely, call 'ask_user_question' instead of guessing. Keep questions focused and offer concrete options with their trade-offs.`;
+${QUESTIONS_RULE}`;
 }
 
 /** Persistence rules: a run ends at the first reply without a tool call, so
@@ -454,7 +432,7 @@ function finishingSection(input: AgentChatInput, toolNames: string[]): string {
   if (input.planOnly || input.workflow) return "";
   const todos = toolNames.includes("update_todos")
     ? `
-- When the request has two or more distinct requirements or steps, list each one with 'update_todos' before you start, including open items from earlier messages. Keep exactly one item in_progress, and mark it completed only once it is actually done (and verified, when there is a check for it). Send the whole updated list after each item.
+- When the request has two or more distinct requirements or steps, plan the whole request with 'update_todos' before your first change, including open items from earlier messages: break every part into subtasks small enough to finish and check in one go (one change, its files, done_when), record choices you make yourself as 'decision' items (take your recommended option) and what only people or systems outside this workspace can do as 'outside' items. Then work through the plan item by item without stopping between them. Keep exactly one item in_progress, and mark it completed only once it is actually done (and verified, when there is a check for it). When an item turns out bigger than one go, add subtasks under it. Send the whole updated list after each item.
 - Your turn cannot end while items are pending or in_progress: finish them. Cancel an item only when it turned out to be unnecessary. Work the user asked for is never unnecessary: do not cancel it, or stop, because it is large, risky, touches shared code or has a wide blast radius; do it in small, checked steps. The gate also refuses a list with more items cancelled than completed.`
     : "";
   return `
@@ -491,34 +469,6 @@ function reportProgressTool(onEvent: (event: CapabilityEvent<"agent_chat">) => v
     const nextAction = String(parsed?.nextAction ?? "");
     onEvent({ kind: "progress", content: `${summary}\n\nNext: ${nextAction}` });
     return { ok: true, output: "Progress update shown to the user." };
-  };
-}
-
-interface QuestionOption {
-  label: string;
-  description?: string;
-}
-
-function askUserQuestionTool(host: RunHost): HostToolHandler {
-  return async (args, signal) => {
-    if (!host.askQuestion) {
-      return { ok: false, error: "This session cannot ask the user a question." };
-    }
-    const parsed = args as { question?: unknown; options?: unknown } | undefined;
-    const question = String(parsed?.question ?? "");
-    const rawOptions = Array.isArray(parsed?.options) ? parsed.options : [];
-    const options: QuestionOption[] = rawOptions
-      .filter((option): option is QuestionOption => typeof option === "object" && option !== null && typeof (option as QuestionOption).label === "string" && (option as QuestionOption).label.trim().length > 0)
-      .slice(0, 4);
-    try {
-      const answer = await host.askQuestion({ requestId: crypto.randomUUID(), question, options }, signal);
-      if (isAutoMode()) {
-        return { ok: true, output: autoQuestionReply(answer) };
-      }
-      return { ok: true, output: answer.trim() || "The user did not provide an answer." };
-    } catch (error: unknown) {
-      return { ok: false, error: error instanceof Error ? error.message : String(error) };
-    }
   };
 }
 
@@ -692,7 +642,8 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
       try {
         const { path, profile } = args as { path?: unknown; profile?: unknown };
         const request = { workspace_root: input.workspaceRoot, path: typeof path === "string" && path.trim() ? path.trim() : undefined, profile: typeof profile === "string" && profile.trim() ? profile.trim() : undefined };
-        return { ok: true, output: JSON.stringify(await invoke("workflow_catalog", { request })) };
+        const result = await invoke("workflow_catalog", { request }) as Record<string, unknown>;
+        return { ok: true, output: JSON.stringify(request.path || request.profile ? result : { ...result, approach_guides: await authorGuideCatalog(input.workspaceRoot) }) };
       } catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) }; }
     };
     if (input.workflow) {
@@ -720,9 +671,10 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
         return typeof id === "string" ? { id, name: typeof name === "string" ? name : id } : undefined;
       };
       const scope = input.workflow ? stepTodoScope((ctx.scratch.stepTodos ??= new Map()) as TodoLists, input.tabId, currentStep) : chatTodoScope(input.tabId);
-      handlers.update_todos = updateTodosTool(scope, onEvent);
+      handlers.update_todos = withImplementationCheck(updateTodosTool(scope, onEvent), input.workflow ? "" : input.message, modifiedFiles);
     }
     handlers.ask_user_question = askUserQuestionTool(host);
+    if (!input.workflow && !input.planOnly && names.has(UPDATE_TODOS_TOOL.name)) withPlanFirst(handlers, () => todosFor(input.tabId));
     for (const name of ["write_file", "edit_file", "run_command", "install_dependencies"]) {
       const handler = handlers[name];
       if (handler) handlers[name] = async (...args) => { evidence.invalidate(); try { return await handler(...args); } finally { evidence.invalidate(); } };

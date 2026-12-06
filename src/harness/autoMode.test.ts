@@ -39,17 +39,23 @@ describe("auto mode", () => {
     expect(autoWorkflowAnswer(noPlan(1))).toEqual({ decision: "stop", auto: true });
   });
 
-  it("takes a question's first suggestion, or leaves the decision to the agent", () => {
+  it("takes the agent's recommended option, else its first suggestion, or leaves the decision to the agent", () => {
+    const limits = [{ label: "Provide expected limits" }, { label: "Up to 500 employees, 31-day calendar", recommended: true }];
+    expect(autoQuestionAnswer({ requestId: "q", question: "Limits?", options: limits })).toBe("Up to 500 employees, 31-day calendar");
     expect(autoQuestionAnswer({ requestId: "q", question: "Allow?", options: [{ label: "Allow" }, { label: "Block" }] })).toBe("Allow");
     expect(autoQuestionAnswer({ requestId: "q", question: "Which?", options: [] })).toBe(AUTO_DECIDE);
   });
 
   it("never lets a taken suggestion lift the limits the agent was given", () => {
     const reply = autoQuestionReply("Expand scope");
-    expect(reply).toContain("The first suggestion was taken: Expand scope.");
+    expect(reply).toContain("Your recommended option was taken: Expand scope.");
     expect(reply).toContain(AUTO_KEEPS_LIMITS);
-    expect(autoQuestionReply(AUTO_DECIDE)).not.toContain("first suggestion was taken");
+    expect(autoQuestionReply(AUTO_DECIDE)).not.toContain("option was taken");
     expect(autoQuestionReply(AUTO_DECIDE)).toContain(AUTO_KEEPS_LIMITS);
+  });
+
+  it("tells the agent to act on a taken choice that stays within its task", () => {
+    expect(autoQuestionReply("Approve D1–D9")).toContain("Treat the answer as the user's decision and act on it");
   });
 
   it("asks while it is off, and answers what is waiting as soon as it is turned on", async () => {

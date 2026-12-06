@@ -7,6 +7,8 @@ import { mergeSubagent, readIncomingSubagent } from "./subagents";
 import { scheduleResponseFlush, type AgentTurn } from "./ui/turn";
 import { applyRequestObservation, lifecycleLine } from "./contextVisibility";
 import { supervisorMessageText } from "./supervisorMessage";
+import { steerDelivered } from "./steerMessage";
+import { guideMessageText, guideTitle } from "./guideMessage";
 
 /** What the tab tracks of one run while it goes. */
 export interface RunProgress {
@@ -131,8 +133,22 @@ function onSupervisor(turn: AgentTurn, _run: RunProgress, event: EventOf<"superv
   turn.activity.startMessage();
 }
 
+/** A guide handed to the model: a folded item in the chat that opens to the text it received. */
+function onApproachGuide(turn: AgentTurn, _run: RunProgress, event: EventOf<"approach_guide">) {
+  const guide = { id: event.id, version: event.version, trigger: event.trigger, detail: event.detail, ...(event.withheld ? { withheld: event.withheld } : {}) };
+  turn.activity.report(guideTitle(guide));
+  turn.addMessage({
+    id: `guide_${crypto.randomUUID()}`, role: "system", phase: "guide", guide,
+    content: guideMessageText(event), timestamp: new Date().toISOString(),
+  });
+  turn.state.responseStream?.startSegment();
+  turn.activity.startMessage();
+}
+
 const handlers: Handlers = {
   supervisor: onSupervisor,
+  steer_delivered: (turn, _run, event) => steerDelivered(turn, event.text),
+  approach_guide: onApproachGuide,
   context_observation: onContextObservation,
   command_output: (turn, _run, event) => {
     turn.activity.append(event.content, "tool");

@@ -93,7 +93,7 @@ async fn answer_as_the_ide(
                 seen.step_session = Some(step_up(state, session_id, caller).await);
                 let content = Ok(json!({ "content": "fn main() {}" }));
                 state
-                    .host_tool_result(session_id, &call_id, content)
+                    .host_tool_result(session_id, &call_id, content, Vec::new())
                     .unwrap();
             }
             BridgeEvent::WorkflowEvent(envelope) => seen.kinds.push(

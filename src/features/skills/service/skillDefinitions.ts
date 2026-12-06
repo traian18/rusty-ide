@@ -13,6 +13,7 @@
 
 import type { Skill } from "../../../store";
 import { WORKFLOW_AUTHOR_PROMPT } from "./workflowAuthorPrompt";
+import { REVERSE_ENGINEER_PROMPT } from "./reverseEngineerPrompt";
 
 // ── Skill ID constants ────────────────────────────────────────────────────────
 
@@ -24,6 +25,7 @@ export const BUILT_IN_SKILL_IDS = {
   GRIND_ME:     "skill_grind_me",
   TASK_AUDITOR: "skill_task_auditor",
   VFS_AGENT:    "skill_vfs_agent",
+  REVERSE_ENGINEER: "skill_reverse_engineer",
 } as const;
 
 /** The skill pre-selected when any new Agent pane / tab is opened. */
@@ -88,6 +90,21 @@ SEO & Structural Best Practices:
     mcpServers: [],
     isBuiltIn: true,
     icon: "workflow",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  },
+
+  {
+    id: BUILT_IN_SKILL_IDS.REVERSE_ENGINEER,
+    name: "reverse-engineer",
+    description: "Work out how an app, service or binary really behaves, or why it misbehaves, with a case file, subagents and runtime evidence. Started by /investigate.",
+    systemPrompt: REVERSE_ENGINEER_PROMPT,
+    // run_command needs write_file and web_search as well (core's command grant); the prompt keeps
+    // the project's code unchanged unless the user asks.
+    enabledTools: ["read_file", "write_file", "list_files", "search_codebase", "web_search", "run_command", "investigation", "debug", "binary", "trace"],
+    mcpServers: [],
+    isBuiltIn: true,
+    icon: "search",
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   },

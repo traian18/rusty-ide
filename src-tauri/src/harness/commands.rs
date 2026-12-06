@@ -94,6 +94,8 @@ pub async fn harness_mutate(
 /// Delivers the IDE's answer for a previously issued `HostToolCall`.
 /// `ok: false` treats `output` as the failure message when it's a JSON
 /// string, or falls back to a generic message for any other JSON shape.
+/// `hints` are facts for the harness (a guideline violation, a delivered
+/// approach guide) that the model never sees.
 #[tauri::command]
 pub fn harness_host_tool_result(
     state: State<'_, HarnessState>,
@@ -101,6 +103,7 @@ pub fn harness_host_tool_result(
     call_id: String,
     ok: bool,
     output: serde_json::Value,
+    hints: Option<Vec<rusty_protocol::tools::ToolHint>>,
 ) -> Result<(), String> {
     let session_id = parse_session_id(&session_id)?;
     let result = if ok {
@@ -111,7 +114,7 @@ pub fn harness_host_tool_result(
             .map(str::to_string)
             .unwrap_or_else(|| "host tool call failed".to_string()))
     };
-    state.host_tool_result(session_id, &call_id, result)
+    state.host_tool_result(session_id, &call_id, result, hints.unwrap_or_default())
 }
 
 /// Delivers one interim `ExecutionEvent` for a still-open `HostExecuteCall`

@@ -1,0 +1,194 @@
+/* The Investigations page: the cases as a list, the selected case's board beside it. */
+
+.page {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4);
+}
+
+.header,
+.caseHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-ui-md);
+  font-weight: 600;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-ui-sm);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-5);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover,
+.item[aria-current="true"] {
+  border-color: var(--color-border-subtle);
+  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+}
+
+.itemTitle {
+  overflow: hidden;
+  font-size: var(--font-size-ui-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemMeta {
+  grid-column: 1 / -1;
+  color: var(--color-fg-muted);
+  font-size: 0.72rem;
+}
+
+.status {
+  align-self: center;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-fg-muted) 15%, transparent);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.status[data-status="confirmed"],
+.status[data-status="concluded"] {
+  background: color-mix(in srgb, var(--color-status-success) 22%, transparent);
+}
+
+.status[data-status="refuted"],
+.status[data-status="paused"] {
+  background: color-mix(in srgb, var(--color-status-warning) 22%, transparent);
+}
+
+.detail {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.caseTitle {
+  margin: 0 0 0.2rem;
+  color: var(--color-fg-strong);
+  font-size: var(--font-size-ui-md);
+  font-weight: 600;
+}
+
+.question {
+  margin: 0;
+  font-size: var(--font-size-ui-md);
+}
+
+.phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1, 0.25rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phase {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
+  color: var(--color-fg-muted);
+  font-size: 0.72rem;
+}
+
+.phase[data-state="done"] {
+  color: inherit;
+}
+
+.phase[data-state="current"] {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-fg-strong);
+  font-weight: 600;
+}
+
+.subhead {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-ui-sm);
+  font-weight: 600;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-ui-sm);
+}
+
+.table th,
+.table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+}
+
+.mono {
+  font-family: var(--font-mono, monospace);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.section summary {
+  cursor: pointer;
+  font-size: var(--font-size-ui-sm);
+}
+
+.body {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+}

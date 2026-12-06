@@ -25,4 +25,9 @@ export interface RunHandle<K extends CapabilityName> {
    * backend acknowledges, settles `done` with `{status:"cancelled"}` (unless
    * it had already settled). */
   cancel(): void;
+  /** Sends the user's message to the running agent without stopping it: it joins the agent's
+   * conversation at its next step (in a workflow, the running step's agent). False when it could
+   * not be sent (the run ended, or has no session). A `steer_delivered` event says when it joined;
+   * runs that cannot take messages leave this out. */
+  steer?(text: string): Promise<boolean>;
 }

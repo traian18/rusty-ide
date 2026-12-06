@@ -1,5 +1,6 @@
 import type { ContextCompactionRunConfig } from "../../../harness/core/decideToolConfig";
 import { readWorkflowCheckpoint } from "../../../harness/core/workflowRun";
+import { restoreTodos, todosFor } from "../../../harness/core/definitions/todoTool";
 import { notify } from "../../notifications";
 import { AgentChatSaveQueue, readChatModel, readChatWorkflow, readFlowSwitching, readFollowedSpec, readModifiedFiles } from "../service/agentChatPersistence";
 import { readHistorySummary, type HistorySummary } from "../service/historySummary";
@@ -37,7 +38,7 @@ export function chatSession(chatId: string, rootPath: string, runtime: ChatRunti
     const messages = useWorkspaceStore.getState().agentChats[chatId] || [];
     const queue = state.chatSaveQueue;
     try {
-      await queue.save(rootPath, chatId, messages, state.modifiedFiles, state.chatWorkflow, state.workflowCheckpoint, state.flowSwitching, state.historySummary, state.followedSpec, state.chatModel);
+      await queue.save(rootPath, chatId, messages, state.modifiedFiles, state.chatWorkflow, state.workflowCheckpoint, state.flowSwitching, state.historySummary, state.followedSpec, state.chatModel, todosFor(chatId));
       if (state.chatSaveQueue === queue) setActiveChatPath(queue.path);
       await onSaved();
     } catch (error) {
@@ -102,6 +103,7 @@ export function chatSession(chatId: string, rootPath: string, runtime: ChatRunti
     state.lastWorkflowRun = undefined;
     setWorkflowCheckpoint(file.workflowCheckpoint);
     state.followedSpec = readFollowedSpec(file.followedSpec);
+    patch({ plan: restoreTodos(chatId, file.todos) });
   };
 
   /** The saved chat at `path` was deleted: if it is this chat, it is no longer saved. */

@@ -65,6 +65,21 @@ describe("edit notices", () => {
     expect(await withGuidelineNotices(edit, "/ws", undefined)({ path: "src/a.rs" }, signal)).toEqual({ ok: true, output: "Edited /ws/src/a.rs" });
   });
 
+  it("sends one guideline_violation hint per introduced violation, outside the text", async () => {
+    const edit = vi.fn().mockResolvedValue({ ok: true, output: "Edited /ws/src/a.rs" });
+    invoke.mockResolvedValue(violations(1, [{ severity: "error", rule: "no-unwrap" }, { severity: "warning", rule: "max-lines" }]));
+    const result = await withGuidelineNotices(edit, "/ws", undefined)({ path: "/ws/src/a.rs" }, signal);
+    expect(result.ok && result.hints).toEqual([
+      { kind: "guideline_violation", rule: "no-unwrap", path: "src/a.rs", severity: "error" },
+      { kind: "guideline_violation", rule: "max-lines", path: "src/a.rs", severity: "warning" },
+    ]);
+    expect(result.ok && String(result.output)).not.toContain("guideline_violation");
+
+    invoke.mockResolvedValue(violations(0, []));
+    const clean = await withGuidelineNotices(edit, "/ws", undefined)({ path: "/ws/src/a.rs" }, signal);
+    expect(clean.ok && clean.hints).toBeUndefined();
+  });
+
   it("tells the first edit to a file which guidelines apply, once per set in a run", async () => {
     const applies = { result: { status: "ok", sections: { files: [{ path: "src/a.rs", rules: [{ id: "no-unwrap", severity: "error", message: "no unwrap outside tests" }], style: ["# Good Rust\n## 1. Ownership\n```bash\n# not a heading\n```\n## 2. Errors\nmore"] }] } } };
     const mode = (call: unknown) => (call as { arguments?: { mode?: string } } | undefined)?.arguments?.mode;

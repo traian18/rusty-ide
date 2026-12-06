@@ -73,11 +73,16 @@ export type CommonEvent =
   /** The supervisor (the run's own model, asked to review the run) steered it, asked it to
    * replan, decided for the user (Auto mode), or found it blocked. Shown in the chat; never sent back to the model as history. */
   | { kind: "supervisor"; verdict: "steer" | "replan" | "decide" | "blocked"; message: string; blocking: boolean; signal: string }
+  /** An approach guide the harness handed to the model (or one that matched but was withheld).
+   * Shown in the chat as a folded item; never sent back to the model as history. */
+  | { kind: "approach_guide"; id: string; version?: number; trigger: string; detail: string; text?: string; withheld?: string }
+  /** A message sent with `RunHandle.steer` joined the agent's conversation; `text` is what was sent. */
+  | { kind: "steer_delivered"; text: string }
   | { kind: "token"; content: string; messageId?: string }
   | { kind: "progress"; content: string }
   /** The model's task list after an `update_todos` call: the whole list, in order. In a workflow,
    * `step` says whose list it is: `key` is one step session (a retry or a queued task has its own). */
-  | { kind: "plan"; todos: { content: string; status: "pending" | "in_progress" | "completed" | "cancelled" }[]; step?: { key: string; name: string } }
+  | { kind: "plan"; todos: { content: string; status: "pending" | "in_progress" | "completed" | "cancelled"; level?: number; kind?: "work" | "decision" | "outside"; done_when?: string; note?: string }[]; step?: { key: string; name: string } }
   | { kind: "usage"; usage: TokenUsage }
   | { kind: "subagent"; subagent: unknown }
   | { kind: "files_changed"; paths: string[] }

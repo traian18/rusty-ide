@@ -142,6 +142,17 @@ export interface GenerateSkillInput {
   workspaceRoot?: string;
 }
 
+/** A proposed edit to an approach guide from its failed or stalled runs (spec 0003, T18). */
+export interface AuthorGuideInput {
+  model: string;
+  customProvider: unknown;
+  workspaceRoot: string;
+  /** The guide's SKILL.md as it is. */
+  guideFile: string;
+  /** The guide and the runs, as the author reads them (features/approaches builds it). */
+  prompt: string;
+}
+
 /** One documentation page written in a single model turn from a brief the host built. */
 export interface WikiPageInput {
   model: string;
@@ -247,6 +258,11 @@ export interface CapabilityMap {
     event: CommonEvent;
     result: { spec: unknown };
   };
+  author_guide: {
+    input: AuthorGuideInput;
+    event: CommonEvent;
+    result: { answer: string };
+  };
   wiki_page: {
     input: WikiPageInput;
     event: CommonEvent;
@@ -281,6 +297,7 @@ export const CAPABILITY_NAMES: readonly CapabilityName[] = [
   "global_explore",
   "generate_task_nodes",
   "generate_skill",
+  "author_guide",
   "wiki_page",
   "reconciliate_edge",
   "reconciliate_graph",

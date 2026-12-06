@@ -15,6 +15,7 @@ import { UpdateSettings } from "../../updates/ui";
 import { StorageSettings } from "./StorageSettings";
 import { TokenOptimizationSettings } from "./TokenOptimizationSettings";
 import { SecretShieldSettings } from "./SecretShieldSettings";
+import { ApproachGuideSettings } from "./ApproachGuideSettings";
 import styles from "./SettingsTab.module.css";
 
 type SettingsCategoryId = "appearance" | "editor" | "intelligence" | "tokens" | "system";
@@ -60,6 +61,10 @@ const CategorySettings: React.FC<{ categoryId: SettingsCategoryId }> = ({ catego
             <div className={styles.nestedPanel}><JevRiskReviewSettings /></div>
             <div className={styles.nestedPanel}><JevDecisionShadowSettings /></div>
           </div>
+        </details>
+        <details className={styles.dropdown}>
+          <summary className={styles.dropdownSummary}>Approach guides</summary>
+          <div className={styles.dropdownContent}><ApproachGuideSettings /></div>
         </details>
         <details className={styles.dropdown}>
           <summary className={styles.dropdownSummary}>Context compaction</summary>

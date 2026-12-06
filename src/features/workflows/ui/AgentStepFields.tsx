@@ -6,6 +6,7 @@ import { type JsonObject, isObject } from "../model";
 import { JsonField } from "./InspectorFields";
 import styles from "./Behaviors.module.css";
 import { ToolSelector } from "./ToolSelector";
+import { StepGuidesField } from "./StepGuidesField";
 import type { StepInspectorModel } from "./useStepInspector";
 
 export const AgentStepFields: React.FC<{ model: StepInspectorModel }> = ({ model }) => {
@@ -47,6 +48,7 @@ export const AgentStepFields: React.FC<{ model: StepInspectorModel }> = ({ model
                 onChange={(e) => setConfig("instructions", e.target.value)}
               />
             </Field>
+            <StepGuidesField model={model} />
             <label style={{ display: "block" }}>
               <input
                 type="checkbox"

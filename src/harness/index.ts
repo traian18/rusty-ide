@@ -20,6 +20,7 @@ import { HybridExecutionAnswerer } from "./HybridExecutionAnswerer";
 import { CoreHarness } from "./core/CoreHarness";
 import { inlineChatDefinition } from "./core/definitions/inline_chat";
 import { generateSkillDefinition } from "./core/definitions/generate_skill";
+import { authorGuideDefinition } from "./core/definitions/author_guide";
 import { wikiPageDefinition } from "./core/definitions/wiki_page";
 import { generateTaskNodesDefinition } from "./core/definitions/generate_task_nodes";
 import { globalExploreDefinition } from "./core/definitions/global_explore";
@@ -36,6 +37,7 @@ export const harness: AgentHarness = new CoreHarness({
   definitions: {
     inline_chat: inlineChatDefinition,
     generate_skill: generateSkillDefinition,
+    author_guide: authorGuideDefinition,
     wiki_page: wikiPageDefinition,
     generate_task_nodes: generateTaskNodesDefinition,
     global_explore: globalExploreDefinition,

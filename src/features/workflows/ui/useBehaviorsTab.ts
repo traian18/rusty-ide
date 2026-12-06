@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWorkspaceStore } from "../../../store";
 import { notify } from "../../notifications";
-import { type Issue, type JsonObject, type Position, newProfile, profileId, replaceStep, stepConfig, stepsOf, withPosition, workflowId } from "../model";
+import { type Issue, type JsonObject, type Position, newProfile, profileId, replaceStep, stepConfig, stepsOf, unknownGuideIssues, withPosition, workflowId } from "../model";
+import { useGuideCatalog } from "./useGuideCatalog";
 import { behaviorService, profilePath, type LoadFailure } from "../service/behaviorService";
 import { isBuiltinWorkflowPath } from "../model/starterFlow";
 import { isBuiltinEntry, workflowCatalogService } from "../service/workflowCatalogService";
@@ -108,7 +109,9 @@ export function useBehaviorsTab(props: { isActive?: boolean }) {
   /* ---------------- Validation ---------------- */
 
   const validationRun = useRef(0);
+  const guides = useGuideCatalog();
   useEffect(() => {
+    const knownGuides = guides ? new Set(guides.map((guide) => guide.id)) : undefined;
     const run = ++validationRun.current;
     const timer = window.setTimeout(async () => {
       const library = [...profiles.map((doc) => doc.document), ...builtins];
@@ -123,7 +126,8 @@ export function useBehaviorsTab(props: { isActive?: boolean }) {
           }),
           // Built-in workflows ship validated (native tests compile every one); only workspace files can be wrong.
           ...workflows.filter((doc) => !isBuiltinWorkflowPath(doc.path)).map(async (doc) => {
-            next[doc.path] = await behaviorService.validateWorkflow(doc.document, library);
+            const guideIssues = knownGuides ? unknownGuideIssues(doc.document, knownGuides) : [];
+            next[doc.path] = [...await behaviorService.validateWorkflow(doc.document, library), ...guideIssues];
           }),
         ]);
       } catch (error) {
@@ -134,7 +138,7 @@ export function useBehaviorsTab(props: { isActive?: boolean }) {
       if (run === validationRun.current) setIssues(next);
     }, VALIDATION_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [profiles, workflows, builtins]);
+  }, [profiles, workflows, builtins, guides]);
 
   /* ---------------- Derived ---------------- */
 

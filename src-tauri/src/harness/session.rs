@@ -150,9 +150,12 @@ impl HarnessState {
         session_id: SessionId,
         call_id: &str,
         result: Result<serde_json::Value, String>,
+        hints: Vec<rusty_protocol::tools::ToolHint>,
     ) -> Result<(), String> {
-        self.with_session(&session_id, |entry| entry.bridge.complete(call_id, result))
-            .ok_or_else(|| "no such session".to_string())
+        self.with_session(&session_id, |entry| {
+            entry.bridge.complete_with_hints(call_id, result, hints)
+        })
+        .ok_or_else(|| "no such session".to_string())
     }
 
     /// Delivers one interim `ExecutionEvent` for a still-open
@@ -432,6 +435,7 @@ mod integration_tests {
                 session_id,
                 &call_id,
                 Ok(serde_json::json!({"answer": "opus"})),
+                Vec::new(),
             )
             .expect("session should still be registered");
 

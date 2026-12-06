@@ -71,11 +71,14 @@ export function formatChange(specsRoot: string, change: ChangeSummary, tasks: re
 export function formatActiveBrief(specsRoot: string, change: ChangeSummary, tasks: readonly SpecTask[]): string {
   const lines = [
     "## Active spec change",
-    `The person is working on change ${numbered(change)}${change.title} (${STATUS_TEXT[change.status].toLowerCase()}, tasks ${progressText(change)}), in ${specsRoot}/changes/${change.dir}/.`,
+    `The person marked change ${numbered(change)}${change.title} (${STATUS_TEXT[change.status].toLowerCase()}, tasks ${progressText(change)}), in ${specsRoot}/changes/${change.dir}/, as the active one.`,
   ];
   const open = openTasks(tasks, BRIEF_TASKS);
   if (open.length) lines.push("Open tasks:", ...open);
   if (change.openQuestions) lines.push(`The spec has ${change.openQuestions} open question${change.openQuestions === 1 ? "" : "s"}.`);
-  lines.push(`Before changing code for it, know its spec, design and tasks: a spec workflow's step already has them in its input (workflow_input.context, or the step plan); otherwise call spec_context with {"change": "${change.dir}"} once, for only the documents you lack. The spec files are the source of truth: when a requirement changes, change the spec first.`);
+  lines.push(
+    `This is background, not a task: do not work on this change or its tasks unless the request asks for it (names the change, a task, or the spec). For any other request, do what was asked and leave the change alone.`,
+    `When the request is about this change, know its spec, design and tasks before changing code for it: a spec workflow's step already has them in its input (workflow_input.context, or the step plan); otherwise call spec_context with {"change": "${change.dir}"} once, for only the documents you lack. The spec files are the source of truth: when a requirement changes, change the spec first.`,
+  );
   return lines.join("\n");
 }

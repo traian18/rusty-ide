@@ -17,6 +17,7 @@ import { saveRunReport, type LaunchPlan, type TurnMessage } from "./runRequest";
 import { completedSubagents } from "./subagents";
 import type { GoalPass, PassResult } from "./goalTurn";
 import { addAssistantMessage, cancelResponseFlush, endTurn, startResponseStream, type AgentTurn } from "./ui/turn";
+import { returnAllSteers } from "./steerMessage";
 
 /** One run of a turn, as its outcome is handled. */
 export interface LaunchedRun {
@@ -156,6 +157,7 @@ async function onCompleted(run: LaunchedRun, result: AgentChatResult) {
   if (result.switchTo && await handOver(run, result.switchTo, finalResponse)) return;
   turn.state.responseStream?.finish(finalResponse);
   endTurn(turn);
+  returnAllSteers(turn);
   void turn.chat.save();
   turn.chat.refreshHistorySummary(run.provider, run.model.modelId, run.compaction);
   if (run.plan.spec?.step === "capability") void run.next();
@@ -186,6 +188,7 @@ function onFailed(run: LaunchedRun, message: string) {
   turn.state.responseStream?.flush();
   addAssistantMessage(turn, review ?? `Error: ${message}`);
   endTurn(turn);
+  returnAllSteers(turn);
   if (review) notify("Verification incomplete", "The workflow finished with unresolved findings. See the review in chat.", "error");
   else notify("Agent Error", `The agent encountered an error: ${message}`, "error");
   void turn.chat.save();

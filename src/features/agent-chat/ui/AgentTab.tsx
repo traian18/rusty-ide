@@ -13,6 +13,7 @@ import { ChatStrip } from "./ChatStrip";
 import { ensureChat } from "../chats/chatLifecycle";
 import { chatNeedsInput, isChatBusy, useChatStore } from "./chats/chatStore";
 import { sendMessage, type AttachedFile } from "../sendMessage";
+import { steerMessage } from "../steerMessage";
 import { answerAgentQuestion, answerWorkflowQuestion, closeChat, deleteChat, loadChat, newChat, openChatSavedAt, stopTurn } from "./tabActions";
 import { useAgentTab, type AgentTabModel } from "./useAgentTab";
 import { usePendingSpecRun } from "./usePendingSpecRun";
@@ -96,7 +97,9 @@ function ChatPane({ agent }: { agent: AgentTabModel }) {
 function Composer({ agent }: { agent: AgentTabModel }) {
   const { run, session, skill, workflows, turn } = agent;
   const handleSend = async (attachedFiles: AttachedFile[]) => {
-    if ((!run.message.trim() && attachedFiles.length === 0) || run.isAgentBusy) return;
+    if (!run.message.trim() && attachedFiles.length === 0) return;
+    // While a run works the message goes to it, at its next step, and the run carries on.
+    if (run.isAgentBusy) return steerMessage(turn(), run.message, attachedFiles);
     await sendMessage(turn(), run.message, attachedFiles, skill.hasSelectedSkill);
   };
   const startOver = () => {
@@ -133,7 +136,7 @@ function Composer({ agent }: { agent: AgentTabModel }) {
       message={run.message}
       onMessageChange={run.ui.setMessage}
       onSend={handleSend}
-      sendDisabled={run.isAgentBusy || (!skill.hasSelectedSkill && needsSkill(session.chatWorkflow))}
+      sendDisabled={!run.isAgentBusy && !skill.hasSelectedSkill && needsSkill(session.chatWorkflow)}
       isAgentBusy={run.isAgentBusy}
       onStop={() => stopTurn(turn())}
       agentQuestion={run.agentQuestions[0] || null}

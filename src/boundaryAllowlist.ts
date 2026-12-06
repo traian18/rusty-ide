@@ -23,7 +23,7 @@ export const REACT_OUTSIDE_UI: readonly string[] = [
 /** B5: files over their size limit (300 lines for .tsx, 400 for .ts), with the line count they had when listed. */
 export const OVERSIZED: ReadonlyArray<readonly [string, number]> = [
   ["harness/core/CoreHarness.ts", 431],
-  ["harness/core/definitions/agent_chat.ts", 751],
+  ["harness/core/definitions/agent_chat.ts", 701],
   ["harness/core/definitions/decideTool.ts", 465],
   ["harness/core/definitions/exploreTools.ts", 619],
   ["harness/core/definitions/reconciliate_graph.ts", 448],

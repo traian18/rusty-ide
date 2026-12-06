@@ -13,7 +13,7 @@ import { followAutoMode, withAutoMode, withoutAutoMode } from "./autoModeFlag";
 import { recipeKey } from "./conversation";
 import type { SessionRecipe } from "../SessionRecipe";
 
-const recipe: SessionRecipe = { integration: "anthropic", execution_params: { model: "m", provider_options: { anthropic: { top_p: 1 } } } };
+const recipe: SessionRecipe = { workspace: { root: "/ws" }, integration: "anthropic", execution_params: { model: "m", provider_options: { anthropic: { top_p: 1 } } } };
 
 function toggle(on: boolean): void {
   auto.on = on;

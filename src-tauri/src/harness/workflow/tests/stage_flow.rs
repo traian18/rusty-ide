@@ -129,7 +129,7 @@ impl StageRun {
             }
             BridgeEvent::HostToolCall { call_id, .. } => self
                 .state
-                .host_tool_result(self.session, call_id, Ok(file_content()))
+                .host_tool_result(self.session, call_id, Ok(file_content()), Vec::new())
                 .unwrap(),
             _ => {}
         }

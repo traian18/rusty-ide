@@ -7,6 +7,8 @@ import type { CommandPermissionDecision, CommandPermissionRequest, RunHost } fro
 import type { CoreEngine, HostToolOutcome } from "../engine/CoreEngineClient";
 import type { ExecutionEvent, ExecutionRequest, ExecutionResult } from "../engine/ExecutionProtocol";
 import { errorMessage, ignoreFailure, toExecutionError } from "./failures";
+import { DEBUG_START_TOOL, debugStartPrompt } from "./debugStartPrompt";
+import { TRACE_START_TOOL, traceStartPrompt } from "./traceStartPrompt";
 
 export interface HostToolCallData {
   call_id: string;
@@ -103,13 +105,17 @@ type ToolPermissionRequest = Pick<PermissionRequest, "id" | "tool_call">;
  *
  * A core ToolCall has no shell-shaped command today -- best effort until
  * Milestone C registers a real shell.exec tool (HARNESS_CONTRACT_PLAN.md's
- * Milestone C table) with an actual program/args/cwd to report here. Dead
- * code for every registered host_tool so far (global_explore's read/
- * list_files/search_codebase are all PermissionMode::Allow, so no
- * PermissionRequested ever fires for them), kept so a later tool needing
- * PermissionMode::Ask doesn't have to add this wiring itself. */
+ * Milestone C table) with an actual program/args/cwd to report here.
+ * `debug_start` and `trace_start` (PermissionMode::Ask) show the program
+ * they will run. */
 export function permissionPrompt(request: ToolPermissionRequest, sessionId: string): CommandPermissionRequest {
   const args = request.tool_call.arguments;
+  if (request.tool_call.name === DEBUG_START_TOOL) {
+    return { requestId: request.id, sessionId, ...debugStartPrompt(args) };
+  }
+  if (request.tool_call.name === TRACE_START_TOOL) {
+    return { requestId: request.id, sessionId, ...traceStartPrompt(args) };
+  }
   return {
     requestId: request.id,
     sessionId,

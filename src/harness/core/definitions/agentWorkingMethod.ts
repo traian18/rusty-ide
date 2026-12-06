@@ -66,6 +66,7 @@ function seeingItThrough(tools: string[], mode: WorkingMethodMode): string {
 - When a fix needs several parts to change together (a data model and its callers, a store and the code that rotates it), make the coordinated change across every file it needs. That is the work, not a reason to stop, to skip it or to cancel it.
 - Large or sensitive work (security, concurrency, data, money) is built in steps like any other. An unfinished state on the way is normal while your plan says what is left; not starting because the full guarantee needs several steps leaves the problem as it was.
 - Do not add warnings, disclaimers, approval steps or safety checklists for risks that are only hypothetical.
+- When the user asks you to implement something, their request is the go-ahead. A document's status ("proposed", "draft", "not approved for implementation"), a list of open decisions, or a gate written in an earlier turn (your own plan or status notes included) does not hold the work back: take the documented defaults or the recommended options as the decisions, say which you took, and build. Do not answer a request to implement with more plans, contracts or status documents.
 - Stop only for what you cannot find out or do yourself: a decision, a credential or a value that is in neither the code nor its history. Then ${ask}.`;
 }
 
@@ -76,8 +77,9 @@ const VERIFYING = `Checking your work:
 - Before you finish, reread the request and go through it part by part: is each part done, and how do you know? Look at the final diff of what you changed as a reviewer would.
 - For a bug, confirm the original failure is gone, not only that your code compiles.`;
 
-const SPEC_WORK = `Specs:
-- If the project keeps specs, 'spec_context' tells you its capabilities, its changes and their open tasks. Use it when the request concerns a feature, a change or a spec, and when you are asked to continue work on a change. Follow the active change's spec, design and tasks, and respect the project's principles.
+const SPEC_WORK = `Specs (opt-in):
+- Spec-driven development is a flow the person chooses, not the default way to work. Do the request as asked, from the request and the code. Do not look up specs, implement a change's tasks, tick tasks or reshape the work around a spec unless the person asks for it.
+- Use 'spec_context' only when the request names a spec, a change or its tasks (for example "implement change 0007", "continue T3", "check this against the spec"), or when you are a step of a spec workflow. Then follow that change's spec, design and tasks.
 - Do not edit files in the specs folder unless the user asks you to: specs are written by the spec workflows and the person.`;
 
 const DELEGATING = `Delegating:
@@ -122,7 +124,6 @@ function rustyPractice(tools: string[], mode: WorkingMethodMode): string {
     edits && has(tools, "repo_health") && "Control the quality of what you leave behind. After your last edit to a file, call 'repo_health' with the edited files as targets. If a score dropped or it lists a finding in code you touched, fix it before you finish, or say why you did not. Never leave a file less healthy than you found it.",
     has(tools, "run_check") && edits && "Then prove it works: the project's checks with 'run_check' (see Checking your work). The tests 'repo_risk' named are the first ones to run.",
     has(tools, "repo_health") && "When asked what to improve, clean up or refactor, start from 'repo_health' with no arguments and then a finding id for exact instructions; do not pick targets by guessing.",
-    has(tools, "spec_context") && "When the project keeps specs, read the active change with 'spec_context' before you build a feature, and keep the work inside its spec.",
     "Trust the index with care. An answer marked 'stale' names files changed since it was built: read those. 'unsupported' means the language is not analysed: read the file. Use the 'next' calls an answer offers.",
     "Say what you used. In your final message mention the blast radius you found, the risk and the quality result for the files you changed, in a line each, so the user can see the change was controlled.",
   ].filter(Boolean) as string[];

@@ -22,8 +22,11 @@ import { agentChatInput, flowCandidateName, workflowStepTypesOf, type LaunchPlan
 import { continueGoal, handleGoalCommand, pauseGoal, type GoalPass } from "./goalTurn";
 import { goalReviewer } from "./goalReview";
 import { isGoalCommand } from "../goals";
+import { BUILT_IN_SKILL_IDS } from "../skills";
+import { investigateMessage, investigateQuestion, isInvestigateCommand } from "./investigateCommand";
 import { abandonTurn, DEFAULT_STREAMING_LABEL, nextMessageId, startResponseStream, type AgentTurn } from "./ui/turn";
 import { cancelContinue } from "./usageLimit";
+import { returnUnreadSteers, sendHeldSteers } from "./steerMessage";
 
 const MAX_FLOW_SWITCHES_PER_MESSAGE = 2;
 
@@ -193,10 +196,16 @@ async function launch(turn: AgentTurn, message: TurnMessage, plan: LaunchPlan): 
       )
       : pauseGoal(turn, pass, "the pass did not finish."),
   };
-  // A closed chat's run was cancelled with it; what it left goes nowhere.
-  void run.done.then((outcome) => turn.state.disposed ? undefined : handleRunOutcome(launched, outcome));
+  // A closed chat's run was cancelled with it; what it left goes nowhere. Messages the run was
+  // sent but did not read go back to the chat box before the next run (a hand-over) starts.
+  void run.done.then((outcome) => {
+    if (turn.state.disposed) return;
+    returnUnreadSteers(turn);
+    return handleRunOutcome(launched, outcome);
+  });
   turn.state.agentRun = run;
   holdRun(turn, run);
+  sendHeldSteers(turn);
 }
 
 /** Runs the chat releases when it closes: a settled run may still hold its session while a context
@@ -217,6 +226,16 @@ function holdRun(turn: AgentTurn, run: NonNullable<AgentTurn["state"]["agentRun"
  * chat's goal; a pass of a goal always runs on the single agent, and any
  * other message pauses a running goal (the user takes over). */
 export async function sendMessage(turn: AgentTurn, draft: string, attachedFiles: AttachedFile[], hasSelectedSkill: boolean, options: { goal?: GoalPass } = {}) {
+  if (!options.goal && isInvestigateCommand(draft)) {
+    const question = investigateQuestion(draft);
+    if (!question) {
+      notify("Investigate", "Write what to find out after /investigate, for example: /investigate what does the updater send, and when?", "error");
+      return;
+    }
+    startInvestigation(turn);
+    await sendMessage(turn, investigateMessage(question), attachedFiles, true);
+    return;
+  }
   if (!options.goal && isGoalCommand(draft)) {
     if (!hasSelectedSkill) {
       notify("Skill Required", "Select an Agent Tab skill before starting a goal: its passes run on the single agent.", "error");
@@ -267,6 +286,14 @@ export async function sendMessage(turn: AgentTurn, draft: string, attachedFiles:
     ...(spec ? { spec: spec.run, context: spec.context, ...(spec.inputs ? { inputs: spec.inputs } : {}) } : {}),
     ...(followed ? { spec: { root: followed.root, change: followed.change, step: followed.step } } : {}),
   });
+}
+
+/** /investigate runs on the single agent under the Reverse engineer skill: the chat's skill
+ * switches to it (the header shows it) and a workflow chosen in the Mode picker is dropped. */
+function startInvestigation(turn: AgentTurn): void {
+  useWorkspaceStore.getState().setActiveSkill(BUILT_IN_SKILL_IDS.REVERSE_ENGINEER);
+  turn.selectedSkillId = BUILT_IN_SKILL_IDS.REVERSE_ENGINEER;
+  if (turn.state.chatWorkflow) turn.chat.setChatWorkflow(undefined);
 }
 
 /** Starts the next capability spec of a batch in the same chat, with the same workflow. */

@@ -6,3 +6,13 @@ export { snapshotSmartToolSettings } from "./service/smartToolSettingsSnapshot";
 export { THEME_STORAGE_KEY, loadStoredThemeId, saveThemeId } from "./service/theme";
 export { applyTypographyProperties, type TypographyPreferences } from "./service/typography";
 export { loadSecretShieldPolicy, normalizeSecretShieldPolicy, type SecretShieldPolicy, type SecretShieldPreferences } from "./service/secretShield";
+export {
+  APPROACH_GUIDE_DEFAULTS,
+  approachSettingsWire,
+  loadApproachGuideSettings,
+  normalizeApproachGuideSettings,
+  saveApproachGuideSettings,
+  subscribeApproachGuideSettings,
+  type ApproachGuideSettings,
+  type ApproachSettingsWire,
+} from "./service/approachGuideSettings";

@@ -2,7 +2,8 @@
 // autoMode.ts -- Auto mode: nothing waits for the user. While it is on, every
 // run answers its own prompts (see `withAutoMode` in hostDefaults.ts):
 //  - commands and file writes are allowed (once each, no session grant);
-//  - a question takes its first suggestion, or the agent is told to decide;
+//  - a question takes the agent's recommended option (ask_user_question requires one), else its first
+//    suggestion, or the agent is told to decide;
 //  - a workflow step is approved; a failed task is tried once more, then skipped;
 //  - a task the step planner cannot plan without a design decision revises the plan; without a plan to
 //    revise, the planner is told to take its own recommendation once, and a second gap stops the run.
@@ -60,18 +61,19 @@ export const AUTO_PERMISSION: CommandPermissionDecision = "allow_once";
 export const AUTO_DECIDE =
   "Auto mode is on, so nobody will answer. Decide yourself from the evidence you have, say in your final answer what you chose and why, and carry on.";
 
+/** The option Auto mode takes: the one the agent recommended, else its first suggestion. */
 export function autoQuestionAnswer(question: AgentQuestion): string {
-  return question.options[0]?.label ?? AUTO_DECIDE;
+  return (question.options.find((option) => option.recommended) ?? question.options[0])?.label ?? AUTO_DECIDE;
 }
 
 /** Added to every auto-mode answer: the agent writes the suggestions, so taking its first one must not
  * become a way to lift the limits it was given (a workflow step's file list, its task, its instructions). */
 export const AUTO_KEEPS_LIMITS =
-  "An answer taken in auto mode never widens what you were given: it does not lift any limit of your task (the files it names, its scope, its instructions). If the answer would go beyond them, do not follow it: stay within your task, or, when the task cannot be done within them, stop and report exactly what blocks you and what change of scope it needs.";
+  "Treat the answer as the user's decision and act on it: choosing among options for work your task already asks for (an approach, a design choice, taking documented defaults) stays within it. It never widens what you were given, though: it does not lift any limit of your task (the files it names, its scope, its instructions). If the answer would go beyond them, do not follow it: stay within your task, or, when the task cannot be done within them, stop and report exactly what blocks you and what change of scope it needs.";
 
 /** What the agent is told when auto mode answered its question with `answer`. */
 export function autoQuestionReply(answer: string): string {
-  const taken = answer === AUTO_DECIDE ? "" : ` The first suggestion was taken: ${answer}.`;
+  const taken = answer === AUTO_DECIDE ? "" : ` Your recommended option was taken: ${answer}.`;
   return `Auto mode is on: the user does not answer questions and will not see this one.${taken} ${AUTO_KEEPS_LIMITS} Decide anything else yourself, say in your final answer what you chose and why, and carry on without asking again.`;
 }
 

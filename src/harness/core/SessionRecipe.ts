@@ -19,8 +19,9 @@
 // by hand.
 // ============================================================
 
-import type { ExecutionPolicy, McpServerSpec, SkillsSpec } from "@rusty/harness-sdk";
-import { loadSecretShieldPolicy, normalizeSecretShieldPolicy } from "../../features/settings";
+import type { ApproachSettings, ExecutionPolicy, McpServerSpec, SkillsSpec } from "@rusty/harness-sdk";
+import { APPROACH_FIND_TOOL } from "./definitions/approachFindSpec";
+import { approachSettingsWire, loadApproachGuideSettings, loadSecretShieldPolicy, normalizeSecretShieldPolicy } from "../../features/settings";
 export type WorkspaceBinding = "host" | "disk";
 
 export interface WorkspaceRecipe {
@@ -76,6 +77,9 @@ export interface SessionRecipe {
   host_tools?: HostToolSpec[];
   mcp_servers?: McpServerSpec[];
   skills?: SkillsSpec;
+  /** Approach guide delivery bounds. Set → the Tauri host fills the user,
+   * workspace and repository guide folders and languages `skills` leaves empty. */
+  approaches?: ApproachSettings;
   /** Registers rusty-core's own built-in `web_fetch` tool directly into
    * this session's registry (never a `host_tools`/`HostBridge` round trip --
    * see recipe.rs's own doc comment on `register_optional_builtin_tools`). */
@@ -112,6 +116,31 @@ export function withSecretShieldPolicy(recipe: SessionRecipe): SessionRecipe {
     secret_shield_policy: normalizeSecretShieldPolicy(
       recipe.secret_shield_policy ?? loadSecretShieldPolicy(),
     ),
+  };
+}
+
+/** The skills request an agent run gets so approach guides are listed:
+ * bundled guides plus the workspace folder; the host adds the user,
+ * workspace and repository layers and the languages. */
+export const APPROACH_GUIDE_SKILLS: SkillsSpec = {
+  include_bundled: true,
+  include_workspace_dir: true,
+  layers: [],
+  languages: [],
+};
+
+/** Turns approach guides on for an agent run (spec 0003, T13). The catalog
+ * is listed whatever the settings say; they only bound host delivery. A
+ * recipe that already names its skills or approaches keeps them. */
+export function withApproachGuides(recipe: SessionRecipe, settings = loadApproachGuideSettings()): SessionRecipe {
+  const approaches = recipe.approaches ?? approachSettingsWire(settings);
+  // With the helper on, the IDE answers `approach.find` (definitions/approachFindTool.ts).
+  const helper = approaches.host_find === true && !recipe.host_tools?.some((tool) => tool.name === APPROACH_FIND_TOOL.name);
+  return {
+    ...recipe,
+    skills: recipe.skills ?? { ...APPROACH_GUIDE_SKILLS },
+    approaches,
+    ...(helper ? { host_tools: [...(recipe.host_tools ?? []), APPROACH_FIND_TOOL] } : {}),
   };
 }
 

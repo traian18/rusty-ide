@@ -107,6 +107,28 @@ export function supervisionHandlers(
   };
 }
 
+type GuideEvent = Extract<CommonEvent, { kind: "approach_guide" }>;
+
+/** Approach guide deliveries and withheld matches: a line in the progress log and a folded
+ * item in the chat. A guide the model loaded itself is already visible as its tool call. */
+export function approachGuideHandlers(
+  log: (message: string) => void,
+  show: (event: GuideEvent) => void,
+): Pick<AgentEventHandlers, "ApproachGuideDelivered" | "ApproachGuideWithheld"> {
+  return {
+    ApproachGuideDelivered: (delivered) => {
+      log(`Approach guide ${delivered.id} v${delivered.version} (${delivered.trigger}${delivered.detail ? `: ${delivered.detail}` : ""}).`);
+      if (delivered.trigger === "model") return;
+      show({ kind: "approach_guide", id: delivered.id, version: delivered.version, trigger: delivered.trigger, detail: delivered.detail, text: delivered.text });
+    },
+    ApproachGuideWithheld: (withheld) => {
+      log(`Approach guide ${withheld.id} matched (${withheld.trigger}) but was withheld: ${withheld.reason}.`);
+      if (withheld.reason === "already_delivered") return;
+      show({ kind: "approach_guide", id: withheld.id, trigger: withheld.trigger, detail: "", withheld: withheld.reason });
+    },
+  };
+}
+
 /** Verdicts the chat shows as a Supervisor message; the rest stay in the log. */
 export function shownAdvice(advice: PayloadOf<"SupervisorAdvised">): "steer" | "replan" | "decide" | "blocked" | undefined {
   const { verdict } = advice;

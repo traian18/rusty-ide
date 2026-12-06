@@ -431,11 +431,11 @@ describe("agentChatDefinition", () => {
     const tools = agentChatDefinition.hostTools?.(input(), host, ctx(), () => {});
     const signal = new AbortController().signal;
     const outcome = await tools?.ask_user_question(
-      { question: "Which approach?", options: [{ label: "A" }, { label: "B", description: "safer" }] },
+      { question: "Which approach?", options: [{ label: "A" }, { label: "B", description: "safer", recommended: true }] },
       signal,
     );
     expect(askQuestion).toHaveBeenCalledWith(
-      { requestId: expect.any(String), question: "Which approach?", options: [{ label: "A" }, { label: "B", description: "safer" }] },
+      { requestId: expect.any(String), question: "Which approach?", options: [{ label: "A" }, { label: "B", description: "safer", recommended: true }] },
       signal,
     );
     expect(outcome).toEqual({ ok: true, output: "Use option B." });
@@ -446,18 +446,29 @@ describe("agentChatDefinition", () => {
     const host = fakeHost({ askQuestion });
     const tools = agentChatDefinition.hostTools?.(input(), host, ctx(), () => {});
     await tools?.ask_user_question(
-      { question: "q", options: [{ label: "" }, { label: "1" }, { label: "2" }, { label: "3" }, { label: "4" }, { label: "5" }] },
+      { question: "q", options: [{ label: "" }, { label: "1", recommended: true }, { label: "2" }, { label: "3" }, { label: "4" }, { label: "5" }] },
       new AbortController().signal,
     );
     expect(askQuestion).toHaveBeenCalledWith(
-      expect.objectContaining({ options: [{ label: "1" }, { label: "2" }, { label: "3" }, { label: "4" }] }),
+      expect.objectContaining({ options: [{ label: "1", recommended: true }, { label: "2" }, { label: "3" }, { label: "4" }] }),
       expect.anything(),
     );
   });
 
+  it("ask_user_question sends the agent back to work out options, with exactly one recommended", async () => {
+    const askQuestion = vi.fn().mockResolvedValue("ok");
+    const tools = agentChatDefinition.hostTools?.(input(), fakeHost({ askQuestion }), ctx(), () => {});
+    const ask = (options?: unknown) => tools?.ask_user_question({ question: "Which limits?", options }, new AbortController().signal);
+    expect(await ask()).toEqual({ ok: false, error: expect.stringContaining("no options") });
+    expect(await ask([{ label: "500 employees", recommended: true }])).toEqual({ ok: false, error: expect.stringContaining("one option") });
+    expect(await ask([{ label: "500" }, { label: "1000" }])).toEqual({ ok: false, error: expect.stringContaining("no option is marked recommended") });
+    expect(await ask([{ label: "500", recommended: true }, { label: "1000", recommended: true }])).toEqual({ ok: false, error: expect.stringContaining("2 options are marked recommended") });
+    expect(askQuestion).not.toHaveBeenCalled();
+  });
+
   it("ask_user_question fails gracefully when the host has no askQuestion implementation", async () => {
     const tools = agentChatDefinition.hostTools?.(input(), fakeHost(), ctx(), () => {});
-    const outcome = await tools?.ask_user_question({ question: "q" }, new AbortController().signal);
+    const outcome = await tools?.ask_user_question({ question: "q", options: [{ label: "A", recommended: true }, { label: "B" }] }, new AbortController().signal);
     expect(outcome).toEqual({ ok: false, error: "This session cannot ask the user a question." });
   });
 
@@ -707,7 +718,7 @@ describe("agentChatDefinition finishing the request", () => {
     expect(recipe.default_profile).toMatchObject({
       id: "ide.single-agent",
       supervision: { monitor: true },
-      completion_gate: { checks: [{ evaluator: { type: "tool", tool: "code_guidelines", args: { gate: true } } }, { evaluator: { type: "tool", tool: "update_todos" } }] },
+      completion_gate: { checks: [{ evaluator: { type: "tool", tool: "code_guidelines", args: { gate: true } } }, { evaluator: { type: "tool", tool: "update_todos" } }, { id: "implementation_done", evaluator: { type: "tool", tool: "update_todos", args: { check: "implementation" } } }, { evaluator: { type: "tool", tool: "investigation", args: { op: "gate" } } }] },
     });
   });
 

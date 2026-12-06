@@ -66,7 +66,10 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
                     onClick={() => answerQuestion(option.label)}
                     className="w-full text-left rounded border border-[var(--color-border-default)] bg-[var(--color-surface-input)] px-2.5 py-2 hover:border-[var(--color-status-info)] hover:bg-[var(--color-interaction-hover)] transition-colors cursor-pointer"
                   >
-                    <div className="text-[length:var(--font-size-chat-sm)] text-[var(--text-light)] font-medium">{option.label}</div>
+                    <div className="text-[length:var(--font-size-chat-sm)] text-[var(--text-light)] font-medium">
+                      {option.label}
+                      {option.recommended && <span className="ml-1.5 text-[length:var(--font-size-chat-xs)] font-mono uppercase tracking-wider text-[var(--color-status-info)]">Recommended</span>}
+                    </div>
                     {option.description && <div className="mt-0.5 text-[length:var(--font-size-chat-xs)] text-[var(--text-muted)]">{option.description}</div>}
                   </button>
                 ))}
@@ -118,7 +121,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
           onBlur={() => setPromptMenu(CLOSED)}
-          placeholder={agentQuestion ? "Type a different answer, then press Enter..." : placeholder}
+          placeholder={agentQuestion ? "Type a different answer, then press Enter..." : isStreaming ? "Message the running agent: it reads it at its next step and keeps going..." : placeholder}
           disabled={disabled && !agentQuestion}
           className="w-full bg-transparent border-none outline-none py-0.5 text-[length:var(--font-size-chat-md)] text-[var(--text-light)] placeholder-[var(--text-muted)] resize-none font-sans leading-relaxed min-h-[28px] select-text focus:ring-0 focus:outline-none"
           rows={1}
@@ -187,14 +190,26 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
               )}
             </>
           ) : isStreaming && onStop ? (
-            <button
-              type="button"
-              onClick={onStop}
-              className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--color-status-danger-solid)] hover:bg-[var(--color-status-danger-solid)] text-[var(--color-status-danger-solid-foreground)] font-semibold transition-all cursor-pointer shadow-sm animate-pulse text-[length:var(--font-size-chat-xs)]"
-            >
-              <Square size={9} fill="currentColor" />
-              <span>STOP</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleSend}
+                disabled={disabled || (!value.trim() && attachments.length === 0)}
+                title="Send to the running agent: it reads it at its next step and keeps going"
+                className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--accent-color)] disabled:opacity-40 disabled:hover:bg-[var(--accent-color)] text-[var(--color-primary-foreground)] hover:bg-[var(--accent-color)]/80 font-semibold transition-all cursor-pointer shadow-sm text-[length:var(--font-size-chat-xs)]"
+              >
+                <Send size={9} />
+                <span>SEND</span>
+              </button>
+              <button
+                type="button"
+                onClick={onStop}
+                className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--color-status-danger-solid)] hover:bg-[var(--color-status-danger-solid)] text-[var(--color-status-danger-solid-foreground)] font-semibold transition-all cursor-pointer shadow-sm animate-pulse text-[length:var(--font-size-chat-xs)]"
+              >
+                <Square size={9} fill="currentColor" />
+                <span>STOP</span>
+              </button>
+            </>
           ) : (
             <button
               type="button"

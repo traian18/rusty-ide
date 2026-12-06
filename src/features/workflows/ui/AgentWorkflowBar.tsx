@@ -111,7 +111,7 @@ const WorkflowChip: React.FC<{ name: string; running: boolean; disabled: boolean
 
 const HANDS_OVER_TITLE = "After each step Rusty checks whether what it found means another workflow is the right one, and hands over with the work so far. Switching to a workflow that edits files asks you first.";
 const NO_HANDOVER_TITLE = "This workflow does not declare any workflow to hand over to.";
-const AUTO_MODE_TITLE = "Auto mode: nothing waits for you. Commands and file writes are allowed, workflow steps are approved, a failed task is tried once more and then skipped, and the agent's questions take its first suggestion or are left for it to decide. Applies to every chat at once, including what is waiting now.";
+const AUTO_MODE_TITLE = "Auto mode: nothing waits for you. Commands and file writes are allowed, workflow steps are approved, a failed task is tried once more and then skipped, and the agent's questions take the option it recommended. Applies to every chat at once, including what is waiting now.";
 
 interface ToggleProps {
   title: string;

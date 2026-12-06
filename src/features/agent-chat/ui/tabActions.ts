@@ -10,6 +10,7 @@ import { BUILTIN_WORKFLOW_PATH } from "../../workflows";
 import { adoptsBuiltinPath } from "./useWorkflowCatalog";
 import { useWorkflowRunStore } from "../../workflows";
 import { stopActiveSubagents } from "../subagents";
+import { returnAllSteers } from "../steerMessage";
 import { cancelResponseFlush, DEFAULT_STREAMING_LABEL, releasePendingQuestions, type AgentTurn } from "./turn";
 import { disposeChat, disposeTabChats, openChat, replaceChat } from "../chats/chatLifecycle";
 import { chatRuntime } from "../chats/chatRuntime";
@@ -37,6 +38,7 @@ export function stopTurn(turn: AgentTurn) {
   ui.setAgentQuestions([]);
   turn.chat.clearWorkflowQuestions();
   releasePendingQuestions(state);
+  returnAllSteers(turn);
   void turn.chat.save();
 }
 

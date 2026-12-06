@@ -1,3 +1,5 @@
+import type { AgentActivityEntry, AgentMessage } from "./agentMessage";
+export type { AgentActivityEntry, AgentMessage } from "./agentMessage";
 import type {
   Connection,
   Edge,
@@ -226,32 +228,6 @@ export interface GitError {
   message: string;
 }
 
-
-export interface AgentActivityEntry {
-  /** Display-ready activity text captured with its semantic source. */
-  content: string;
-  kind: "tool" | "update";
-  /** When it was recorded (ms since epoch): places it among the model's messages. Missing in older chats. */
-  at?: number;
-}
-
-export interface AgentMessage {
-  id: string;
-  role: "user" | "assistant" | "system" | "tool-result" | "console";
-  content: string;
-  /** Typed activity data for console messages; content remains the persisted compatibility fallback. */
-  activityEntries?: AgentActivityEntry[];
-  timestamp: string;
-  phase?: "query" | "activity" | "response" | "supervisor";
-  toolCalls?: AgentToolCall[];
-  attachments?: { path: string; name: string; isDir?: boolean }[];
-  attachmentContext?: string;
-  /** Kept word for word when a long chat is trimmed for the model. */
-  pinned?: boolean;
-  /** Shown while the chat is open but never saved (compaction activity). */
-  transient?: boolean;
-}
-
 export interface AgentToolCall {
   id: string;
   name: string;
@@ -307,7 +283,6 @@ export type MetricsTimeframe =
   | { mode: "day"; day: string }
   | { mode: "range"; from: string; to: string }
   | { mode: "all-time" };
-
 
 export interface GlobalChatMessage {
   id?: string;

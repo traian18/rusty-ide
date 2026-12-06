@@ -217,7 +217,7 @@ async fn run_to_finish(
                 turns += 1;
             }
             BridgeEvent::HostToolCall { call_id, .. } => state
-                .host_tool_result(session, &call_id, Ok(tool_output.clone()))
+                .host_tool_result(session, &call_id, Ok(tool_output.clone()), Vec::new())
                 .unwrap(),
             BridgeEvent::WorkflowEvent(envelope) => events.push(envelope),
             BridgeEvent::WorkflowFinished { state } => {

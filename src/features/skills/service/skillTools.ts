@@ -6,4 +6,8 @@ export const SKILL_TOOLS = [
   { id: "search_codebase", label: "Search Codebase" },
   { id: "web_search", label: "Search Web" },
   { id: "run_command", label: "Run Commands" },
+  { id: "investigation", label: "Investigations" },
+  { id: "debug", label: "Debugger" },
+  { id: "binary", label: "Binary analysis" },
+  { id: "trace", label: "Tracer" },
 ];
