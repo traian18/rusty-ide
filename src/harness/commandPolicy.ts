@@ -163,10 +163,27 @@ export function classifyCommandRisk(command: NormalizedCommand): CommandRisk {
     return "elevated";
   }
 
-  const text = [program, ...args].join(" ");
+  // A test or check run's operands select tests and folders ("-k deploy", "-s deploy"); they are not actions.
+  if (isTestOrCheckRun(program, args, action)) return "normal";
+  // A path counts by its file name: "deploy/test_config.py" is a test file, "scripts/deploy.sh" still deploys.
+  const text = [program, ...args.map((arg) => (/[\\/]/.test(arg) && !/^[a-z]+:\/\//.test(arg) ? basename(arg) : arg))].join(" ");
   if (/\b(destroy|apply|delete|remove|rm|push|publish|deploy|terminate|uninstall)\b/.test(text)) return "destructive";
   if (/\b(install|update|upgrade|migrate|import|init|write|create)\b/.test(text)) return "elevated";
   return "normal";
+}
+
+/** Python modules and programs that only run tests or report problems. */
+const PYTHON_CHECK_MODULES = new Set(["unittest", "pytest", "doctest", "mypy", "flake8", "pylint", "compileall", "py_compile"]);
+
+function isTestOrCheckRun(program: string, args: string[], action: string): boolean {
+  if (/^python(?:\d+(?:\.\d+)*)?$/.test(program)) {
+    const module = args.indexOf("-m");
+    return module >= 0 && args.slice(0, module).every((arg) => arg.startsWith("-")) && PYTHON_CHECK_MODULES.has(args[module + 1] ?? "");
+  }
+  if (PYTHON_CHECK_MODULES.has(program)) return true;
+  if (program === "go") return ["test", "vet", "build"].includes(action);
+  if (program === "cargo") return ["test", "check", "build", "clippy", "nextest"].includes(action);
+  return false;
 }
 
 function requiresExactGrant(command: NormalizedCommand): boolean {

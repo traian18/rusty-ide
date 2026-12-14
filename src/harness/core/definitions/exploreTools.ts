@@ -118,7 +118,7 @@ export const READ_FILE_TOOL: HostToolSpec = {
 export const WRITE_FILE_TOOL: HostToolSpec = {
   name: "write_file",
   description:
-    "Create a new file, or replace an existing file's entire content. Replacing a file that already has content is refused unless overwrite is true. To change part of an existing file use edit_file instead: rewriting a whole file to change a few lines risks dropping the lines you did not retype.",
+    "Create a new file, or replace an existing file's entire content. Replacing a file that already has content is refused unless overwrite is true. To change part of an existing file use edit_file or apply_changes (whichever you have) instead: rewriting a whole file to change a few lines risks dropping the lines you did not retype.",
   input_schema: {
     type: "object",
     properties: {
@@ -180,12 +180,12 @@ function asRecordArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter((v): v is Record<string, unknown> => typeof v === "object" && v !== null) : [];
 }
 
-function isNotFoundError(message: string): boolean {
+export function isNotFoundError(message: string): boolean {
   const lower = message.toLowerCase();
   return lower.includes("not found") || lower.includes("no such file") || lower.includes("exist");
 }
 
-function isDirectoryError(message: string): boolean {
+export function isDirectoryError(message: string): boolean {
   return message.toLowerCase().includes("directory");
 }
 
@@ -274,7 +274,7 @@ export function overwriteRefusal(previous: string | undefined, args: unknown): s
   const input = args as { path?: unknown; content?: unknown; overwrite?: unknown } | undefined;
   if (previous === undefined || previous.trim() === "") return undefined;
   if (input?.overwrite === true || input?.content === previous) return undefined;
-  return `'${String(input?.path ?? "")}' already exists and has content, and write_file would replace all of it, so nothing was written. To change part of it, use edit_file. If a complete rewrite is really intended, call write_file again with overwrite set to true.`;
+  return `'${String(input?.path ?? "")}' already exists and has content, and write_file would replace all of it, so nothing was written. To change part of it, use edit_file or apply_changes (whichever you have). If a complete rewrite is really intended, call write_file again with overwrite set to true.`;
 }
 
 export function writeTool(workspaceRoot: string, host: RunHost, modifiedFiles: Set<string>, inputFiles?: unknown): HostToolHandler {
@@ -285,7 +285,7 @@ export function writeTool(workspaceRoot: string, host: RunHost, modifiedFiles: S
     if (typeof input?.content !== "string") {
       return {
         ok: false,
-        error: "content is required and must be a string (use an empty string for an empty file), so nothing was written. To change part of an existing file, use edit_file.",
+        error: "content is required and must be a string (use an empty string for an empty file), so nothing was written. To change part of an existing file, use edit_file or apply_changes (whichever you have).",
       };
     }
     const content = input.content;
@@ -320,7 +320,7 @@ export function writeTool(workspaceRoot: string, host: RunHost, modifiedFiles: S
  * `enabledTools`. rusty-core mirrors the mapping in `tool_alias.rs` /
  * `execution_policy.rs`. */
 export function grantedToolName(name: string): string {
-  if (name === "edit_file") return "write_file";
+  if (name === "edit_file" || name === "apply_changes") return "write_file";
   if (name === "project_info") return "read_file";
   if (name === "run_check" || name === "install_dependencies") return "run_command";
   return name;

@@ -65,11 +65,11 @@ impl ToolExecutor for HostToolExecutor {
                 is_error: false,
                 hints: reply.hints,
             }),
-            Err(reason) => Ok(ToolResult {
+            Err(failure) => Ok(ToolResult {
                 call_id: tool_name,
-                output: json!({ "error": reason }),
+                output: json!({ "error": failure.reason }),
                 is_error: true,
-                hints: Vec::new(),
+                hints: failure.hints,
             }),
         }
     }
@@ -92,7 +92,7 @@ fn host_call_timeout(tool: &str, arguments: &Value, default: Duration) -> Option
     };
     match tool {
         "ask_user_question" => None,
-        "run_check" | "install_dependencies" => {
+        "run_check" | "install_dependencies" | "apply_changes" => {
             Some(own("timeout_seconds", 1.0, CHECK_MAX).unwrap_or(CHECK_MAX) + WAIT_FOR_USER)
         }
         // Waits for a background job as long as it was asked to, then answers.
@@ -193,6 +193,50 @@ mod tests {
         let result = execute_future.await.expect("no infrastructure error");
         assert_eq!(result.output, json!({"ok": true}));
         assert_eq!(result.hints, vec![hint]);
+    }
+
+    #[tokio::test]
+    async fn a_failed_result_keeps_the_hints_it_was_sent_with() {
+        use rusty_protocol::tools::ToolHint;
+        let (tx, mut outbound) = mpsc::unbounded_channel();
+        let bridge = Arc::new(HostBridge::new(tx));
+        let executor = HostToolExecutor::new(descriptor("apply_changes"), bridge.clone());
+        let execute_future = executor.execute(
+            ToolInput {
+                arguments: json!({"edits": []}),
+            },
+            CancellationToken::new(),
+        );
+        tokio::pin!(execute_future);
+        let event = tokio::select! {
+            event = outbound.recv() => event.expect("a HostToolCall"),
+            _ = &mut execute_future => panic!("resolved before it was answered"),
+        };
+        let BridgeEvent::HostToolCall { call_id, .. } = event else {
+            panic!("expected a HostToolCall event");
+        };
+        let hints = vec![
+            ToolHint::FilesChanged {
+                paths: vec!["src/a.ts".into()],
+            },
+            ToolHint::CheckRan {
+                check: "typecheck".into(),
+                passed: false,
+                narrowed: false,
+            },
+        ];
+        bridge.complete_with_hints(
+            &call_id,
+            Err("CHECK typecheck: FAILED".into()),
+            hints.clone(),
+        );
+
+        let result = execute_future.await.expect("no infrastructure error");
+        assert!(result.is_error);
+        assert_eq!(
+            result.hints, hints,
+            "the edits were kept, whatever the check said"
+        );
     }
 
     #[tokio::test]
@@ -314,5 +358,10 @@ mod tests {
         let capped =
             host_call_timeout("run_check", &json!({"timeout_seconds": 99_999}), default).unwrap();
         assert_eq!(capped, open);
+        assert_eq!(
+            host_call_timeout("apply_changes", &none, default),
+            Some(open),
+            "its check runs as run_check does"
+        );
     }
 }

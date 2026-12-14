@@ -73,6 +73,12 @@ function update(chat: string, change: (set: ChatSet) => void): void {
 export function recordToolUse(chat: string, tool: string, args: unknown): void {
   if (!chat) return;
   const input = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
+  if (tool === "apply_changes" && Array.isArray(input.edits)) {
+    // All or nothing: a recorded call changed every file it names.
+    const paths = [...new Set(input.edits.map((edit) => text((edit as { path?: unknown } | null)?.path, 300)).filter(Boolean))];
+    for (const path of paths.reverse()) recordToolUse(chat, "edit_file", { path });
+    return;
+  }
   const path = text(input.path, 300);
   if ((tool === "read_file" || tool === "edit_file" || tool === "write_file") && path) {
     update(chat, (set) => {

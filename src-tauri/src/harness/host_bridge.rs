@@ -35,9 +35,26 @@ pub struct HostReply {
     pub hints: Vec<rusty_protocol::tools::ToolHint>,
 }
 
+/// The IDE's failure of a host tool call, with the hints it still sent: a
+/// combined edit-and-check whose check failed reports the files it changed.
+#[derive(Debug, Default)]
+pub struct HostFailure {
+    pub reason: String,
+    pub hints: Vec<rusty_protocol::tools::ToolHint>,
+}
+
+impl From<String> for HostFailure {
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            hints: Vec::new(),
+        }
+    }
+}
+
 pub struct HostBridge {
     outbound: mpsc::UnboundedSender<BridgeEvent>,
-    pending: Mutex<HashMap<String, oneshot::Sender<Result<HostReply, String>>>>,
+    pending: Mutex<HashMap<String, oneshot::Sender<Result<HostReply, HostFailure>>>>,
     /// A second, parallel correlation table for `call_streaming` --
     /// deliberately not reusing `pending` (a `oneshot::Sender` cannot
     /// deliver more than one value, and `HostWorkspace`/`HostToolExecutor`
@@ -79,6 +96,7 @@ impl HostBridge {
         self.call_with_hints(tool, input, cancel)
             .await
             .map(|reply| reply.output)
+            .map_err(|failure| failure.reason)
     }
 
     /// Like `call`, keeping the hints the IDE sent with the output.
@@ -87,7 +105,7 @@ impl HostBridge {
         tool: &str,
         input: Value,
         cancel: &CancellationToken,
-    ) -> Result<HostReply, String> {
+    ) -> Result<HostReply, HostFailure> {
         let call_id = format!("host-{}", self.next_call_id.fetch_add(1, Ordering::Relaxed));
         let (tx, rx) = oneshot::channel();
         self.pending.lock().unwrap().insert(call_id.clone(), tx);
@@ -101,16 +119,16 @@ impl HostBridge {
         });
         if sent.is_err() {
             self.pending.lock().unwrap().remove(&call_id);
-            return Err("host bridge is closed".to_string());
+            return Err("host bridge is closed".to_string().into());
         }
 
         tokio::select! {
             result = rx => result.unwrap_or_else(|_| {
-                Err("host bridge dropped the pending call without an answer".to_string())
+                Err("host bridge dropped the pending call without an answer".to_string().into())
             }),
             _ = cancel.cancelled() => {
                 self.pending.lock().unwrap().remove(&call_id);
-                Err("cancelled".to_string())
+                Err("cancelled".to_string().into())
             }
         }
     }
@@ -124,7 +142,7 @@ impl HostBridge {
         self.complete_with_hints(call_id, result, Vec::new());
     }
 
-    /// Like `complete`, with hints for the tool result (ignored on failure).
+    /// Like `complete`, with hints for the tool result, failed or not.
     pub fn complete_with_hints(
         &self,
         call_id: &str,
@@ -132,7 +150,10 @@ impl HostBridge {
         hints: Vec<rusty_protocol::tools::ToolHint>,
     ) {
         if let Some(tx) = self.pending.lock().unwrap().remove(call_id) {
-            let _ = tx.send(result.map(|output| HostReply { output, hints }));
+            let _ = tx.send(match result {
+                Ok(output) => Ok(HostReply { output, hints }),
+                Err(reason) => Err(HostFailure { reason, hints }),
+            });
         }
     }
 
@@ -190,7 +211,7 @@ impl HostBridge {
     pub fn fail_all(&self, reason: &str) {
         let pending: Vec<_> = self.pending.lock().unwrap().drain().collect();
         for (_, tx) in pending {
-            let _ = tx.send(Err(reason.to_string()));
+            let _ = tx.send(Err(reason.to_string().into()));
         }
         let pending_streams: Vec<_> = self.pending_streams.lock().unwrap().drain().collect();
         for (_, tx) in pending_streams {

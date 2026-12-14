@@ -8,10 +8,19 @@
 // Why: the 2026-12-05 exxora run worked from three vague items, made a few edits per turn and never
 // knew how much of "Phase 0" was left.
 
+import { keptChanges } from "../activityHints";
 import type { HostToolHandler } from "../CoreHarness";
+import { changedPathsOf } from "./applyChanges";
 import { openItems, type Todo } from "./planItems";
 
-const EDIT_TOOLS = ["write_file", "edit_file"] as const;
+const EDIT_TOOLS = ["write_file", "edit_file", "apply_changes"] as const;
+
+/** The files a call of `tool` would change. */
+const pathsOf = (tool: string, args: unknown): string[] => {
+  if (tool === "apply_changes") return changedPathsOf(args);
+  const path = String((args as { path?: unknown } | undefined)?.path ?? "");
+  return path ? [path] : [];
+};
 
 export const PLAN_FIRST = "Not changed yet: this request spans more than one file, so plan it first. Call 'update_todos' with the plan for the whole request: every part broken into subtasks small enough to finish and check in one go (one change, the files it touches, done_when saying how you check it), choices you make yourself as kind 'decision' with the option you take in note, and anything only people or systems outside this workspace can do as kind 'outside'. Then make this change again and work through the plan item by item.";
 
@@ -30,13 +39,15 @@ export function withPlanFirst(handlers: Record<string, HostToolHandler>, list: (
     const handler = handlers[name];
     if (!handler) continue;
     handlers[name] = async (args, ...rest) => {
-      const path = String((args as { path?: unknown } | undefined)?.path ?? "");
-      if (!refused && path && changed.size > 0 && !changed.has(path) && !hasPlan()) {
+      const paths = pathsOf(name, args);
+      const touched = new Set([...changed, ...paths]);
+      if (!refused && paths.some((path) => !changed.has(path)) && touched.size > 1 && !hasPlan()) {
         refused = true;
         return { ok: false, error: PLAN_FIRST };
       }
       const outcome = await handler(args, ...rest);
-      if (outcome.ok && path) changed.add(path);
+      // apply_changes keeps its edits when its check fails.
+      if (outcome.ok || keptChanges(outcome)) for (const path of paths) changed.add(path);
       return outcome;
     };
   }

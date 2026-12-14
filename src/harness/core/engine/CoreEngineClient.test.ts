@@ -117,6 +117,22 @@ describe("CoreEngineClient", () => {
     });
   });
 
+  it("hostToolResult() sends hints with a failure too", async () => {
+    invokeMock.mockResolvedValue(undefined);
+    const client = new CoreEngineClient();
+    const hints = [{ kind: "files_changed" as const, paths: ["src/a.ts"] }, { kind: "check_ran" as const, check: "typecheck", passed: false }];
+
+    await client.hostToolResult("session-1", "call-1", { ok: false, error: "CHECK typecheck: FAILED", hints });
+
+    expect(invokeMock).toHaveBeenCalledWith("harness_host_tool_result", {
+      sessionId: "session-1",
+      callId: "call-1",
+      ok: false,
+      output: "CHECK typecheck: FAILED",
+      hints,
+    });
+  });
+
   it("hostToolResult() sends the error as output on failure", async () => {
     invokeMock.mockResolvedValue(undefined);
     const client = new CoreEngineClient();

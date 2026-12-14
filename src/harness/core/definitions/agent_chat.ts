@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { CheckEvidenceLedger } from "../checkEvidence";
 import { WORKFLOW_CONTEXT_TOOL, workflowContextTool } from "./workflowContextTool";
+import { fileEditingGuidelines } from "./fileEditingGuidelines";
 // ============================================================
 // definitions/agent_chat.ts — agent_chat on rusty-core (Milestone C): the
 // interactive Agent Tab / Explorer chat surface, and the biggest
@@ -99,7 +100,9 @@ import { PROJECT_INFO_TOOL, projectInfoTool } from "./projectInfoTool";
 import { REPO_AGENT_GUIDES, REPO_AGENT_TOOLS, repoAgentTool, repositoryToolsSection } from "./repoAgentTools";
 import { authorGuideCatalog } from "./approachFindTool";
 import { codeGuidelinesTool, newGuidelineBriefs, withGuidelineNotices, type GuidelineBriefs } from "./guidelinesTool";
-import { countingEdits, PassCheckLog, recordingChecks } from "./passChecks";
+import { countingEdits, PassCheckLog, recordingChanges, recordingChecks } from "./passChecks";
+import { APPLY_CHANGES_GUIDE, APPLY_CHANGES_TOOL, applyChangesTool } from "./applyChanges";
+import { REPORT_PROGRESS_TOOL, reportProgressTool } from "./reportProgressTool";
 import { SPEC_CONTEXT_GUIDE, SPEC_CONTEXT_TOOL, specContextTool } from "./specContextTool";
 import { SPEC_TASKS_CHECK_TOOL, specTasksCheckTool } from "./specTasksCheckTool";
 import { activeSpecBrief } from "../../../features/specs";
@@ -211,6 +214,7 @@ function workflowAuthorAuthorized(skillValue: unknown, mode: ChatMode, workflow?
 const TOOL_SPECS: Record<string, HostToolSpec> = {
   read_file: READ_FILE_TOOL,
   edit_file: EDIT_FILE_TOOL,
+  apply_changes: APPLY_CHANGES_TOOL,
   write_file: WRITE_FILE_TOOL,
   list_files: LIST_FILES_TOOL,
   project_info: PROJECT_INFO_TOOL,
@@ -236,25 +240,13 @@ const GLOBAL_CHAT_TASK_DEPENDENCY_POLICY = `
 - Keep "Task Dependencies and Influence" as the final section so downstream task generation can reliably use it to create TaskNode connections.
 `;
 
-const REPORT_PROGRESS_TOOL: HostToolSpec = {
-  name: "report_progress",
-  description: "Publish a brief progress update and the next action to the conversation. Do not include internal reasoning.",
-  input_schema: {
-    type: "object",
-    properties: {
-      summary: { type: "string", description: "Brief evidence-based summary of what you know and why the next step is useful." },
-      nextAction: { type: "string", description: "The action you are taking right after this update, in this same turn." },
-    },
-    required: ["summary", "nextAction"],
-  },
-};
-
 const TOOL_DESCRIPTIONS: Record<string, string> = {
   read_file: '- \'read_file\': Read any file in the workspace (input: {"path": "file/path"}).',
   edit_file: '- \'edit_file\': Change part of an existing file by replacing one exact piece of its text. Use it for every change to an existing file (input: {"path": "file/path", "old_string": "exact text to replace", "new_string": "replacement", "replace_all"?: true}).',
   write_file: '- \'write_file\': Create a new file, or replace a file\'s entire content; replacing a file that already has content needs overwrite true (input: {"path": "file/path", "content": "complete content", "overwrite"?: true}).',
   list_files: '- \'list_files\': Explore the workspace. No input gives an overview; {"path": "dir", "depth"?: 2} lists a directory; {"glob": "**/package.json"} finds files by name.',
   project_info: '- \'project_info\': Find out what kind of project this is and how to check it: the install, typecheck, lint, test and build commands, and whether dependencies are installed (input: {"path"?: "project/dir"}).',
+  apply_changes: APPLY_CHANGES_GUIDE,
   run_check: '- \'run_check\': Run one of the project\'s own checks and get a clear PASSED or FAILED, with the errors as file:line and whether the cause is the code or the environment (input: {"check": "typecheck" | "lint" | "test" | "build" | "format", "path"?: "project/dir", "test_name"?: "name or part of one", "test_file"?: "path/to/test/file"}; test_name and test_file run just that test).',
   install_dependencies: '- \'install_dependencies\': Install the project\'s dependencies when project_info or a check says they are missing; it is not a check, so run the check again afterwards (input: {"path"?: "project/dir"}).',
   search_codebase: '- \'search_codebase\': Search for text patterns across the codebase (input: {"pattern": "search text"}).',
@@ -303,6 +295,8 @@ function toolSpecsFor(skill: SkillLike | undefined, mode: ChatMode): HostToolSpe
   const runsCommands = (name: string) => name === "run_command" || name === "run_check" || name === "install_dependencies";
   if (mode.planOnly) structuralNames = structuralNames.filter((name) => name !== "write_file" && name !== "edit_file" && !runsCommands(name));
   if (mode.vfsOnly) structuralNames = structuralNames.filter((name) => !runsCommands(name));
+  // apply_changes checks its edits; without run_check (and in plan mode) edit_file changes files, as in workflow steps. With it, apply_changes replaces edit_file.
+  structuralNames = structuralNames.filter((name) => name !== (structuralNames.includes("run_check") ? "edit_file" : "apply_changes"));
   if (workflowAuthorSkill(skill) && names.includes("read_file")) structuralNames.push("workflow_catalog");
   if (workflowAuthorAuthorized(skill, mode)) structuralNames.push("save_workflow");
   const structural = structuralNames.map((name) => TOOL_SPECS[name]);
@@ -383,18 +377,14 @@ ${longResponseGuideline(toolNames)}${mcpSection}${skillGuidance}${taskDependency
 
   const toolListText = toolNames.map((name) => TOOL_DESCRIPTIONS[name] ?? `- '${name}'`).join("\n");
 
-  const fileGuidelines = toolNames.includes("edit_file")
-    ? `- Use 'read_file' to read a file before changing it.
-- Change an existing file with 'edit_file' for a small, targeted change. When you change much of a file under about 300 lines, read it whole once and write its complete new content with 'write_file' in one call (overwrite: true, since the file has content) instead of many small edits. Use 'write_file' for new files too, and always with the complete content: never placeholders or diffs.`
-    : `- Use 'read_file' to read a file before editing it.
-- Use 'write_file' to write the updated content back.`;
+  const fileGuidelines = fileEditingGuidelines(toolNames);
 
   const projectGuideline = toolNames.includes("project_info")
     ? "\n- Before you build, test or verify, call 'project_info' to learn what kind of project this is and which commands check it; do not guess commands. If a check fails because a dependency or tool is missing, that is an environment problem: install it first instead of editing code."
     : "";
 
 
-  const styleGuideline = toolNames.includes("code_guidelines") && toolNames.some((name) => name === "edit_file" || name === "write_file")
+  const styleGuideline = toolNames.includes("code_guidelines") && toolNames.some((name) => name === "edit_file" || name === "write_file" || name === "apply_changes")
     ? "\n- The project may have its own code guidelines (.rusty/guidelines): the first edit to a file ends with the rules and the style guide's outline that apply to it. Follow them in that edit and every later one; for the full text of a rule or style section, call 'code_guidelines' with mode 'rules' and the file. An edit that breaks a rule says so: fix every guideline error before you finish."
     : "";
 
@@ -462,25 +452,13 @@ function isLspEnabled(lspSettings: unknown): boolean {
   return Boolean(lspSettings && typeof lspSettings === "object" && (lspSettings as { enabled?: unknown }).enabled);
 }
 
-function reportProgressTool(onEvent: (event: CapabilityEvent<"agent_chat">) => void): HostToolHandler {
-  return async (args) => {
-    const parsed = args as { summary?: unknown; nextAction?: unknown } | undefined;
-    const summary = String(parsed?.summary ?? "");
-    const nextAction = String(parsed?.nextAction ?? "");
-    onEvent({ kind: "progress", content: `${summary}\n\nNext: ${nextAction}` });
-    return { ok: true, output: "Progress update shown to the user." };
-  };
-}
-
 /** Ported filename normalization/validation from the sidecar's own
  * write_plan tool.execute() (agent-sidecar/src/capabilities/agentChat.ts) --
  * the actual write is `RunHost.writePlan`, already implemented by every
  * agent_chat call site (e.g. useExplorerWebSocket.ts's createRunHost). */
 function writePlanTool(host: RunHost): HostToolHandler {
   return async (args, signal) => {
-    if (!host.writePlan) {
-      return { ok: false, error: "This session cannot save a plan file." };
-    }
+    if (!host.writePlan) return { ok: false, error: "This session cannot save a plan file." };
     const parsed = args as { filename?: unknown; content?: unknown } | undefined;
     const rawFilename = typeof parsed?.filename === "string" ? parsed.filename : "";
     const content = typeof parsed?.content === "string" ? parsed.content : "";
@@ -623,6 +601,7 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
       handlers.run_check = backgroundable((onExecution) => runCheckTool({ ...commandOptions, evidence, onExecution }), checkJobLabel, jobs);
     }
     if (names.has("install_dependencies")) handlers.install_dependencies = installDependenciesTool({ ...commandOptions, evidence });
+    if (names.has("apply_changes")) handlers.apply_changes = applyChangesTool({ workspaceRoot: input.workspaceRoot, host, modifiedFiles, checks: { ...commandOptions, evidence }, canCheck: names.has("run_check") });
     if (names.has("run_command")) {
       handlers.run_command = backgroundable((onExecution) => {
         const run = gatedRunCommandTool({ ...commandOptions, onExecution, background: onExecution !== undefined });
@@ -660,9 +639,9 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
     const passChecks = (ctx.scratch.passChecks ??= new PassCheckLog()) as PassCheckLog;
     if (handlers.run_check) handlers.run_check = recordingChecks(handlers.run_check, passChecks);
     const briefs = (ctx.scratch.guidelineBriefs ??= newGuidelineBriefs()) as GuidelineBriefs;
-    for (const name of ["write_file", "edit_file"]) {
+    for (const name of ["write_file", "edit_file", "apply_changes"]) {
       const handler = handlers[name];
-      if (handler) handlers[name] = countingEdits(withGuidelineNotices(handler, input.workspaceRoot, activeRepository, briefs), passChecks);
+      if (handler) handlers[name] = (name === "apply_changes" ? recordingChanges : countingEdits)(withGuidelineNotices(handler, input.workspaceRoot, activeRepository, briefs), passChecks);
     }
     handlers.report_progress = reportProgressTool(onEvent);
     if (names.has(UPDATE_TODOS_TOOL.name)) {

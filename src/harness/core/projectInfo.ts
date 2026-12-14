@@ -16,6 +16,7 @@
 // ============================================================
 
 import { ciFilesIn, isCiFile } from "./projectCi";
+import { detectJvmProject } from "./projectJvm";
 
 export type CheckId = "install" | "typecheck" | "lint" | "test" | "build" | "format";
 
@@ -30,7 +31,7 @@ export interface ProjectCommand {
 }
 
 /** The test runners `run_check` can narrow to one test (see testFilter.ts). */
-export type TestRunner = "vitest" | "jest" | "pytest" | "cargo" | "go";
+export type TestRunner = "vitest" | "jest" | "pytest" | "cargo" | "go" | "maven" | "gradle";
 
 export interface Check extends ProjectCommand {
   id: CheckId;
@@ -417,19 +418,10 @@ async function detectGo(ctx: Context, dir: string, project: Project): Promise<vo
   addCheck(project, { id: "test", program: "go", args: ["test", "./..."], source: "go.mod", runner: "go" });
 }
 
-function detectJvm(ctx: Context, dir: string, project: Project): void {
-  if (hasFile(ctx, dir, "pom.xml")) {
-    uniquePush(project.kinds, "java (maven)");
-    const program = hasFile(ctx, dir, "mvnw") ? "./mvnw" : "mvn";
-    addCheck(project, { id: "test", program, args: ["test"], source: "pom.xml" });
-    addCheck(project, { id: "build", program, args: ["package"], source: "pom.xml" });
-  }
-  if (hasFile(ctx, dir, "build.gradle") || hasFile(ctx, dir, "build.gradle.kts")) {
-    uniquePush(project.kinds, hasFile(ctx, dir, "build.gradle.kts") ? "kotlin/java (gradle)" : "java (gradle)");
-    const program = hasFile(ctx, dir, "gradlew") ? "./gradlew" : "gradle";
-    addCheck(project, { id: "test", program, args: ["test"], source: "build.gradle" });
-    addCheck(project, { id: "build", program, args: ["build"], source: "build.gradle" });
-  }
+async function detectJvm(ctx: Context, dir: string, project: Project): Promise<void> {
+  const found = await detectJvmProject({ has: (name) => hasFile(ctx, dir, name), read: (name) => readText(ctx, join(dir, name)) });
+  for (const kind of found.kinds) uniquePush(project.kinds, kind);
+  for (const check of found.checks) addCheck(project, check);
 }
 
 function detectDotnet(ctx: Context, dir: string, project: Project): void {
@@ -559,7 +551,7 @@ export async function analyzeProject(fs: ProjectFs): Promise<ProjectInfo> {
 
     if (names.has("pyproject.toml") || names.has("requirements.txt") || names.has("setup.py") || names.has("Pipfile")) await detectPython(ctx, dir, project);
     if (names.has("go.mod")) await detectGo(ctx, dir, project);
-    detectJvm(ctx, dir, project);
+    await detectJvm(ctx, dir, project);
     detectDotnet(ctx, dir, project);
     await detectTaskRunner(ctx, dir, project);
     for (const [file, kind] of OTHER_ECOSYSTEMS) {

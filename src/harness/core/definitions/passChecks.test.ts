@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { countingEdits, PassCheckLog, recordingChecks } from "./passChecks";
+import { countingEdits, PassCheckLog, recordingChanges, recordingChecks } from "./passChecks";
 
 const signal = {} as never;
 
@@ -30,5 +30,20 @@ describe("pass checks", () => {
     ]);
     await check({ check: "Test" }, signal);
     expect(log.results()[0]).toMatchObject({ name: "test", ran: true });
+  });
+
+  it("counts apply_changes' kept edits, and its whole check as that check's latest result", async () => {
+    const log = new PassCheckLog();
+    const changes = recordingChanges(vi.fn()
+      .mockResolvedValueOnce({ ok: false, error: "typecheck FAILED", hints: [{ kind: "files_changed", paths: ["a.ts"] }, { kind: "check_ran", check: "typecheck", passed: false }] })
+      .mockResolvedValueOnce({ ok: false, error: "Nothing was written." })
+      .mockResolvedValueOnce({ ok: true, output: "typecheck PASSED", hints: [{ kind: "files_changed", paths: ["a.ts"] }, { kind: "check_ran", check: "typecheck", passed: true }] }), log);
+
+    await changes({}, signal);
+    expect(log.results()).toEqual([{ name: "typecheck", passed: false, ran: true, summary: "typecheck FAILED" }]);
+    await changes({}, signal);
+    expect(log.results()[0].ran).toBe(true);
+    await changes({}, signal);
+    expect(log.results()).toEqual([{ name: "typecheck", passed: true, ran: true, summary: "typecheck PASSED" }]);
   });
 });

@@ -100,6 +100,24 @@ describe("commandPolicy", () => {
     expect(classifyCommandRisk(command("mytool", ["delete", "thing"]))).toBe("destructive");
   });
 
+  it("a test or check run is normal whatever its tests and folders are called", () => {
+    expect(classifyCommandRisk(command("python3", ["-m", "unittest", "discover", "-s", "deploy", "-p", "test_runtime_config.py"]))).toBe("normal");
+    expect(classifyCommandRisk(command("python", ["-B", "-m", "pytest", "-k", "deploy"]))).toBe("normal");
+    expect(classifyCommandRisk(command("pytest", ["tests/test_publish.py"]))).toBe("normal");
+    expect(classifyCommandRisk(command("go", ["test", "-run", "TestDelete", "./..."]))).toBe("normal");
+    expect(classifyCommandRisk(command("cargo", ["test", "remove"]))).toBe("normal");
+    // Not a check module: judged by its words as before.
+    expect(classifyCommandRisk(command("python3", ["-m", "pip", "uninstall", "requests"]))).toBe("destructive");
+    // Code given with -c before -m is not a test run.
+    expect(classifyCommandRisk(command("python3", ["-c", "import shutil; shutil.rmtree('x')", "-m", "unittest"]))).not.toBe("normal");
+  });
+
+  it("a path counts by its file name, not the folders it sits in", () => {
+    expect(classifyCommandRisk(command("python3", ["deploy/test_runtime_config.py"]))).toBe("normal");
+    expect(classifyCommandRisk(command("bash", ["scripts/deploy.sh"]))).toBe("destructive");
+    expect(classifyCommandRisk(command("docker", ["push", "registry.example.com/team/app"]))).toBe("destructive");
+  });
+
   it("commandGrantKey honors an explicitly passed scope over the computed one", () => {
     const grep = command("grep", ["-r", "x", "."]);
     expect(commandGrantKey(grep, "exact_command")).toMatch(/^exact:/);

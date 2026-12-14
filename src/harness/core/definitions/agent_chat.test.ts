@@ -128,9 +128,9 @@ describe("agentChatDefinition", () => {
     const recipe = agentChatDefinition.recipe!(input());
     expect(recipe.integration).toBe("host");
     expect(recipe.host_tools?.map((t) => t.name).sort()).toEqual([
+      "apply_changes",
       "ask_user_question",
       "code_guidelines",
-      "edit_file",
       "install_dependencies",
       "job_output",
       "list_files",
@@ -316,6 +316,26 @@ describe("agentChatDefinition", () => {
     expect(recipe.system_prompt).not.toContain("install_dependencies");
   });
 
+  it("recipe() offers apply_changes in place of edit_file, and prefers it in the prompt, only where run_check is offered too", () => {
+    const checked = agentChatDefinition.recipe!(input({ skill: { enabledTools: ["read_file", "write_file", "run_command"] } }));
+    expect(checked.host_tools?.map((t) => t.name)).toContain("apply_changes");
+    expect(checked.host_tools?.map((t) => t.name)).not.toContain("edit_file");
+    expect(checked.host_tools?.map((t) => t.name)).toContain("write_file");
+    expect(checked.system_prompt).toContain("Change code with 'apply_changes'");
+    expect(checked.system_prompt).not.toContain("'edit_file'");
+    for (const recipe of [
+      agentChatDefinition.recipe!(input({ skill: { enabledTools: ["read_file", "write_file"] } })),
+      agentChatDefinition.recipe!(input({ vfsOnly: true })),
+    ]) {
+      expect(recipe.host_tools?.map((t) => t.name)).not.toContain("apply_changes");
+      expect(recipe.host_tools?.map((t) => t.name)).toContain("edit_file");
+      expect(recipe.system_prompt).not.toContain("apply_changes");
+    }
+    const planning = agentChatDefinition.recipe!(input({ planOnly: true }));
+    expect(planning.host_tools?.map((t) => t.name)).not.toContain("apply_changes");
+    expect(planning.system_prompt).not.toContain("apply_changes");
+  });
+
   it("recipe() drops run_check wherever run_command is dropped: planOnly and vfsOnly", () => {
     for (const mode of [{ planOnly: true }, { vfsOnly: true }]) {
       const recipe = agentChatDefinition.recipe!(input(mode));
@@ -369,9 +389,9 @@ describe("agentChatDefinition", () => {
     const runContext = ctx();
     const tools = agentChatDefinition.hostTools?.(input({ workspaceRoot: "/ws" }), host, runContext, () => {});
     expect(Object.keys(tools ?? {}).sort()).toEqual([
+      "apply_changes",
       "ask_user_question",
       "code_guidelines",
-      "edit_file",
       "install_dependencies",
       "job_output",
       "list_files",
@@ -399,7 +419,8 @@ describe("agentChatDefinition", () => {
     expect(exploreTools.searchCodebaseTool).toHaveBeenCalledWith("/ws");
     expect(exploreTools.openDocumentTool).toHaveBeenCalledWith("/ws");
     expect(exploreTools.writeTool).toHaveBeenCalledWith("/ws", host, expect.any(Set));
-    expect(exploreTools.editTool).toHaveBeenCalledWith("/ws", host, expect.any(Set));
+    // run_check is offered, so apply_changes changes files in place of edit_file.
+    expect(exploreTools.editTool).not.toHaveBeenCalled();
   });
 
   it("hostTools() builds run_command against the tab's session so grants span the conversation", () => {

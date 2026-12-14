@@ -1,5 +1,5 @@
 const FILE_MUTATION_TOOLS = new Set([
-  "write", "write_file", "edit", "edit_file", "multiedit", "notebookedit", "file_change",
+  "write", "write_file", "edit", "edit_file", "multiedit", "notebookedit", "file_change", "apply_changes",
 ]);
 
 function isAbsolute(path: string): boolean {
@@ -31,6 +31,7 @@ export function changedPathsFromTool(toolName: string, args: unknown, workspaceR
   const candidates = [
     ...(typeof direct === "string" ? [direct] : []),
     ...stringsFromChanges(value.changes),
+    ...stringsFromChanges(value.edits),
   ];
   return [...new Set(candidates
     .map((path) => path.trim())

@@ -204,7 +204,7 @@ describe("edit_file tool spec", () => {
   it("steers existing-file changes to edit_file and leaves write_file for new files and full rewrites", () => {
     expect(EDIT_FILE_TOOL.description).toMatch(/Use this for every change to an existing file/);
     expect(WRITE_FILE_TOOL.description).toMatch(/Create a new file/);
-    expect(WRITE_FILE_TOOL.description).toMatch(/use edit_file instead/);
+    expect(WRITE_FILE_TOOL.description).toMatch(/use edit_file or apply_changes \(whichever you have\) instead/);
     expect(WRITE_FILE_TOOL.description).not.toMatch(/or edit/i);
   });
 

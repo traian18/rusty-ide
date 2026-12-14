@@ -44,7 +44,11 @@ export const LIMITED_TOOLS = ["repo_context", "project_info", "code_guidelines",
 export const REPEAT_TOOLS = ["read_file", "spec_context", "repo_context", "project_info", "code_guidelines", "repo_symbol", "repo_overview", "repo_health", "repo_risk", "search_codebase", "list_files"];
 
 /** Tools whose calls say where things are, for a chat's working set. */
-const WORKING_SET_TOOLS = ["read_file", "edit_file", "write_file", "search_codebase", "repo_symbol", "repo_context"];
+const WORKING_SET_TOOLS = ["read_file", "edit_file", "write_file", "apply_changes", "search_codebase", "repo_symbol", "repo_context"];
+
+/** An outcome whose hints say it changed files: apply_changes keeps its edits when its check fails. */
+const changedFiles = (outcome: unknown) =>
+  ((outcome as { hints?: { kind?: string }[] }).hints ?? []).some((hint) => hint.kind === "files_changed");
 
 export type ToolOutcomeLike = { ok: true; output: unknown } | { ok: false; error: unknown };
 export interface ToolCallLike {
@@ -92,10 +96,11 @@ export class ToolOutputOptimizer {
     const inner = handler as unknown as ToolHandlerLike;
     const wrapped: ToolHandlerLike = async (args, signal, observer, call) => {
       const outcome = await inner(args, signal, observer, call);
-      if (outcome.ok && noted) noteToolUse(chat!, tool, args);
+      if (noted && (outcome.ok || changedFiles(outcome))) noteToolUse(chat!, tool, args);
       if (!outcome.ok || typeof outcome.output !== "string" || hasStamp(outcome.output)) return outcome;
       const output = outcome.output;
-      return { ok: true, output: failOpen(() => this.optimize(tool, output, args, call?.sessionId ?? ""), output) };
+      // Spread, so hints for the harness (guideline violations, what changed) survive.
+      return { ...outcome, output: failOpen(() => this.optimize(tool, output, args, call?.sessionId ?? ""), output) };
     };
     return wrapped as unknown as H;
   }

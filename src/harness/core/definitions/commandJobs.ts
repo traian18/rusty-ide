@@ -212,7 +212,8 @@ export function withJobNotices(handler: HostToolHandler, jobs: CommandJobs): Hos
     const notices = jobs.notices();
     if (notices.length === 0) return result;
     const added = `\n\n${notices.join("\n")}`;
-    return result.ok ? { ok: true, output: `${asText(result.output)}${added}` } : { ok: false, error: `${asText(result.error)}${added}` };
+    // Spread, so the result's hints for the harness survive the notice.
+    return result.ok ? { ...result, output: `${asText(result.output)}${added}` } : { ...result, error: `${asText(result.error)}${added}` };
   };
 }
 

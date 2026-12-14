@@ -9,6 +9,7 @@
 // while the change introduced a guideline error.
 // ============================================================
 
+import { keptChanges } from "../activityHints";
 import { invoke } from "@tauri-apps/api/core";
 
 import type { ToolHint } from "@rusty/harness-sdk";
@@ -189,8 +190,13 @@ export function guidelineBrief(result: ToolResult): { key: string; text: string 
   return { key: JSON.stringify([rules.map((r) => r.id), headings]), text: lines.join("\n") };
 }
 
-function editedPath(args: unknown): string {
-  return String((args as { path?: unknown } | undefined)?.path ?? "").trim();
+/** The files an edit call names: its `path`, or each of apply_changes' `edits`. */
+function editedPaths(args: unknown): string[] {
+  const edits = (args as { edits?: unknown } | undefined)?.edits;
+  const paths = Array.isArray(edits)
+    ? edits.map((edit) => String((edit as { path?: unknown } | null)?.path ?? "").trim())
+    : [String((args as { path?: unknown } | undefined)?.path ?? "").trim()];
+  return [...new Set(paths.filter(Boolean))];
 }
 
 /**
@@ -202,13 +208,14 @@ function editedPath(args: unknown): string {
 export function withGuidelineNotices(handler: HostToolHandler, workspaceRoot: string, activeRepository: string | undefined, briefed: GuidelineBriefs = newGuidelineBriefs()): HostToolHandler {
   return async (args, signal, observer, call) => {
     const outcome = await handler(args, signal, observer, call);
-    const path = editedPath(args);
-    if (!outcome.ok || !path || !workspaceRoot.trim()) return outcome;
-    const target = workspaceRelative(workspaceRoot, path);
-    const firstEdit = !briefed.files.has(target);
-    briefed.files.add(target);
-    const check = callHost(workspaceRoot, activeRepository, { mode: "check", targets: [target], changed_only: true }).catch(() => undefined);
-    const rules = firstEdit ? callHost(workspaceRoot, activeRepository, { mode: "rules", targets: [target], budget: BRIEF_BUDGET }).catch(() => undefined) : Promise.resolve(undefined);
+    const paths = editedPaths(args);
+    // A combined edit-and-check whose check failed still changed its files.
+    if ((!outcome.ok && !keptChanges(outcome)) || paths.length === 0 || !workspaceRoot.trim()) return outcome;
+    const targets = paths.map((path) => workspaceRelative(workspaceRoot, path));
+    const fresh = targets.filter((target) => !briefed.files.has(target));
+    for (const target of targets) briefed.files.add(target);
+    const check = callHost(workspaceRoot, activeRepository, { mode: "check", targets, changed_only: true }).catch(() => undefined);
+    const rules = fresh.length > 0 ? callHost(workspaceRoot, activeRepository, { mode: "rules", targets: fresh, budget: BRIEF_BUDGET }).catch(() => undefined) : Promise.resolve(undefined);
     const deadline = new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), NOTICE_DEADLINE_MS));
     const [result, applies] = await Promise.all([Promise.race([check, deadline]), Promise.race([rules, deadline])]);
     const brief = applies ? guidelineBrief(applies) : undefined;
@@ -217,7 +224,8 @@ export function withGuidelineNotices(handler: HostToolHandler, workspaceRoot: st
     const notice = `${shown}${result ? guidelineNotice(result) : ""}`;
     const hints = result ? guidelineHints(result) : [];
     const withHints = hints.length > 0 ? { ...outcome, hints: [...(outcome.hints ?? []), ...hints] } : outcome;
-    return notice ? { ...withHints, output: `${outcome.output}${notice}` } : withHints;
+    if (!notice) return withHints;
+    return withHints.ok ? { ...withHints, output: `${withHints.output}${notice}` } : { ...withHints, error: `${withHints.error}${notice}` };
   };
 }
 

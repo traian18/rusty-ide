@@ -313,12 +313,22 @@ describe("other ecosystems", () => {
 
   it("prefers a Maven or Gradle wrapper when one is present", async () => {
     const maven = (await analyzeProject(fakeFs({ "pom.xml": "", mvnw: "" }))).projects[0];
-    expect(checkFor(maven, "test")).toMatchObject({ program: "./mvnw", args: ["test"] });
+    expect(checkFor(maven, "test")).toMatchObject({ program: "./mvnw", args: ["test"], runner: "maven" });
     const plain = (await analyzeProject(fakeFs({ "pom.xml": "" }))).projects[0];
     expect(checkFor(plain, "build")?.program).toBe("mvn");
     const gradle = (await analyzeProject(fakeFs({ "build.gradle.kts": "", gradlew: "" }))).projects[0];
     expect(gradle.kinds).toEqual(["kotlin/java (gradle)"]);
-    expect(checkFor(gradle, "test")?.program).toBe("./gradlew");
+    expect(checkFor(gradle, "test")).toMatchObject({ program: "./gradlew", runner: "gradle" });
+  });
+
+  it("gives Maven and Gradle a typecheck that compiles without running the tests", async () => {
+    const maven = (await analyzeProject(fakeFs({ "pom.xml": "", mvnw: "" }))).projects[0];
+    expect(checkFor(maven, "typecheck")).toMatchObject({ program: "./mvnw", args: ["-q", "test-compile"] });
+    const gradle = (await analyzeProject(fakeFs({ "build.gradle": "plugins { id 'java' }", gradlew: "" }))).projects[0];
+    expect(checkFor(gradle, "typecheck")).toMatchObject({ program: "./gradlew", args: ["testClasses"] });
+    const android = (await analyzeProject(fakeFs({ "build.gradle.kts": 'plugins { id("com.android.application") }' }))).projects[0];
+    expect(checkFor(android, "typecheck")).toBeUndefined();
+    expect(checkFor(android, "build")?.args).toEqual(["build"]);
   });
 
   it("recognizes .NET solutions and names ecosystems it cannot run commands for", async () => {

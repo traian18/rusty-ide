@@ -65,7 +65,7 @@ export { parseStamps, type Stamp } from "./safeguards/stamps";
 export { chooseHistoryTurns, type HistoryTurn, type TurnSelection } from "./history";
 export { checkModelSwitch, estimateConversationTokens, type ModelSwitch, type ModelSwitchVerdict } from "./modelSwitch";
 export { ToolOutputOptimizer, TOOL_OUTPUT_LIMITS } from "./toolOutput/optimizer";
-export { describeEdit } from "./fileState/region";
+export { changedRegion, describeEdit, numbered, REGION_LIMITS } from "./fileState/region";
 export { createPromptCacheWatch, PromptCacheWatch, type CachedRequest, type MissCause } from "./promptCache";
 export { forgetWorkingSet, noteToolUse, workingSetFor, WORKING_SET_LIMITS } from "./workingSet";
 

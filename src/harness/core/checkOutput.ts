@@ -59,6 +59,24 @@ export const stripAnsi = (text: string): string => text.replace(ANSI, "");
 const MAX_MESSAGE_CHARS = 300;
 const clip = (text: string) => (text.length > MAX_MESSAGE_CHARS ? `${text.slice(0, MAX_MESSAGE_CHARS - 1)}…` : text);
 
+/** javac's detail lines under an error, with Maven's [ERROR] prefix or not: "symbol:   method foo()". */
+const JAVAC_DETAIL = /^(?:\[ERROR\])?\s+(symbol|location|required|found|reason):\s+(.+)$/;
+
+/**
+ * The detail javac prints below an error (what symbol is missing, which types
+ * clash), joined into one clause, or "" when there is none. The source line
+ * and caret that plain javac prints first are skipped.
+ */
+function javacDetail(lines: string[], at: number): string {
+  const parts: string[] = [];
+  for (let i = at + 1; i < Math.min(lines.length, at + 9); i += 1) {
+    const detail = JAVAC_DETAIL.exec(lines[i]);
+    if (detail) parts.push(`${detail[1]}: ${detail[2].trim()}`);
+    else if (parts.length > 0 || i > at + 2) break;
+  }
+  return parts.length > 0 ? ` (${parts.join("; ")})` : "";
+}
+
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** The number in front of `word` in a tally such as "2 failed, 1 passed", else 0. */
@@ -92,6 +110,11 @@ export function parseCheckOutput(raw: string): ParsedOutput {
   // pytest
   let pytestRan = 0;
   let pytestSummary = false;
+  // Maven (Surefire) and Gradle
+  let surefireRan: number | undefined;
+  let surefireStarted = false;
+  let mavenSucceeded = false;
+  let jvmNone = false;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -176,6 +199,16 @@ export function parseCheckOutput(raw: string): ParsedOutput {
       jsNone = true;
       continue;
     }
+    // Maven: a module's total (the per-class lines end in "-- in Class"); a filter that matched
+    // nothing prints no total at all, and Gradle says so.
+    if ((m = /^\[(?:INFO|WARNING|ERROR)\]\s+Tests run: (\d+), Failures: (\d+), Errors: (\d+), Skipped: (\d+)\s*$/.exec(line))) {
+      summaries.push(`Tests run: ${m[1]}, Failures: ${m[2]}, Errors: ${m[3]}, Skipped: ${m[4]}`);
+      surefireRan = (surefireRan ?? 0) + Number(m[1]) - Number(m[4]);
+      continue;
+    }
+    if (/^\[INFO\] --- (?:maven-)?surefire(?:-plugin)?:/.test(line)) surefireStarted = true;
+    if (/^\[INFO\] BUILD SUCCESS\b/.test(line)) mavenSucceeded = true;
+    if (/^(?:>\s*)?No tests found for given includes\b/.test(line.trim())) jvmNone = true;
     // pytest
     if ((m = /^_+ ERROR collecting (\S+) _+$/.exec(line))) {
       collecting = m[1];
@@ -240,7 +273,7 @@ export function parseCheckOutput(raw: string): ParsedOutput {
     }
     // maven and kotlin
     if ((m = /^\[ERROR\]\s+(\S+?):\[(\d+),(\d+)\]\s+(.+)$/.exec(line))) {
-      add({ severity: "error", file: m[1], line: Number(m[2]), column: Number(m[3]), message: m[4] });
+      add({ severity: "error", file: m[1], line: Number(m[2]), column: Number(m[3]), message: m[4] + (m[1].endsWith(".java") ? javacDetail(lines, i) : "") });
       continue;
     }
     if ((m = /^([ew]): (?:file:\/\/)?(\S+?): \((\d+), (\d+)\): (.+)$/.exec(line))) {
@@ -249,7 +282,7 @@ export function parseCheckOutput(raw: string): ParsedOutput {
     }
     // gcc, clang, javac, mypy: file:line[:col]: error: message
     if ((m = /^(\S+?\.[A-Za-z0-9]+):(\d+)(?::(\d+))?: (error|warning|fatal error): (.+)$/.exec(line))) {
-      add({ severity: m[4] === "warning" ? "warning" : "error", file: m[1], line: Number(m[2]), column: m[3] ? Number(m[3]) : undefined, message: m[5] });
+      add({ severity: m[4] === "warning" ? "warning" : "error", file: m[1], line: Number(m[2]), column: m[3] ? Number(m[3]) : undefined, message: m[5] + (m[1].endsWith(".java") ? javacDetail(lines, i) : "") });
       continue;
     }
   }
@@ -276,6 +309,8 @@ export function parseCheckOutput(raw: string): ParsedOutput {
     if (jsRan > 0) return jsRan;
     if (jsNone) return 0;
     if (pytestSummary) return pytestRan;
+    if (surefireRan !== undefined) return surefireRan;
+    if (jvmNone || (surefireStarted && mavenSucceeded)) return 0;
     if (goRanPackages > 0 || (goFailedPackages > 0 && goNoTestPackages === 0)) return goRanPackages + goFailedPackages;
     // A failing package may be one that did not build, which says nothing about the filter.
     if (goNoTestPackages > 0 && goFailedPackages === 0) return 0;

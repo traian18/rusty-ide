@@ -442,7 +442,7 @@ describe("running one test", () => {
       [{ check: "typecheck", test_name: "x" }, web, /only apply to check: test/],
       [{ check: "test", test_name: "--config=evil.js" }, web, /cannot start with "-"/],
       [{ check: "test", test_file: "../outside.test.ts" }, web, /inside the workspace/],
-      [{ check: "test", test_name: "x" }, { "web/package.json": json({ scripts: { test: "mocha" } }) }, /vitest, jest, pytest, cargo test and go test/],
+      [{ check: "test", test_name: "x" }, { "web/package.json": json({ scripts: { test: "mocha" } }) }, /vitest, jest, pytest, cargo test, go test, Maven and Gradle/],
       [{ check: "test", test_file: "src/lib.rs" }, { "Cargo.toml": '[package]\nname = "x"\n' }, /selects unit tests by name/],
     ];
     for (const [args, tree, expected] of cases) {

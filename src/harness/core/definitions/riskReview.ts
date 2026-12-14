@@ -6,6 +6,7 @@ import type { JevRiskReviewRunConfig } from "../decideToolConfig";
 import { commandRisk, writeRisk } from "../riskyActions";
 import { toolDecisionObserver, type ToolDecisionObserver } from "../toolDecisionObserver";
 import { applyEdit, overwriteRefusal, resolveWriteTarget } from "./exploreTools";
+import { planChanges } from "./applyChanges";
 import { normalizeCommand } from "./runCommandTool";
 import { JEV_CONFIDENCE_THRESHOLD, postJevDecision, type JevDecisionResponse, type JevScoreAnswer } from "../../../features/providers";
 import { JEV_ACTION_CRITERIA, JEV_ACTION_LABELS, actionDecisionBody, buildReviewState, parseActionAnswer, type ScoredAction } from "../../../features/jev";
@@ -159,45 +160,81 @@ export function createRiskReview(dependencies: RiskReviewDependencies) {
       }
       const concern = writeRisk(previous, content);
       if (!concern) return inner(args, signal, observer, call);
-
-      const result = await review(tool, args, concern, signal, observer, call);
-      if (approved(result)) {
-        settle(result.statsId, "allowed");
-        return inner(args, signal, observer, call);
-      }
-      if (result.scored?.verdict === "revise") {
-        return blocked(result, concern, fix);
-      }
-      if (!host.askQuestion) {
-        settle(result.statsId, "blocked_unattended");
-        return {
-          ok: false,
-          error: `Not written: ${concern} ${describeReview(result)} No user is available to approve it; ${instead} instead.`,
-        };
-      }
-      let answer: string;
-      try {
-        answer = await host.askQuestion({
-          requestId: crypto.randomUUID(),
-          question: `Allow the agent to ${tool === "edit_file" ? "make this change to" : "overwrite"} ${target}? ${concern} ${describeReview(result)}`,
-          options: [
-            { label: "Allow", description: "Write the file as the agent proposed." },
-            { label: "Block", description: `Don't write it; the agent is told to ${instead} instead.` },
-          ],
-        }, signal);
-      } catch (error: unknown) {
-        if (signal.aborted) throw error;
-        settle(result.statsId, "blocked_unattended");
-        return { ok: false, error: `Not written: ${concern} The user could not be asked for approval.` };
-      }
-      if (answer.trim().toLowerCase() === "allow") {
-        settle(result.statsId, "user_allowed");
-        return inner(args, signal, observer, call);
-      }
-      settle(result.statsId, "user_blocked");
-      const said = answer.trim() && answer.trim().toLowerCase() !== "block" ? ` The user said: ${answer.trim()}` : "";
-      return { ok: false, error: `The user blocked this write. ${concern}${said}` };
+      const verb = tool === "edit_file" ? "make this change to" : "overwrite";
+      return gateWrite({ tool, args, target, concern, fix, instead, verb }, inner, host, signal, observer, call);
     };
+  }
+
+  /** apply_changes: every file's new content is judged before anything is written, as one action. */
+  function wrapChanges(inner: HostToolHandler, host: RunHost): HostToolHandler {
+    return async (args, signal, observer = NOOP_TOOL_EXECUTION_OBSERVER, call) => {
+      const plan = await planChanges(dependencies.workspaceRoot, host, args, signal, dependencies.inputFiles);
+      // A call whose edits cannot apply writes nothing; the handler reports why.
+      if (!plan.ok) return inner(args, signal, observer, call);
+      const risky = plan.files.flatMap((file) => {
+        const concern = writeRisk(file.previous, file.next);
+        return concern ? [{ path: file.path, concern }] : [];
+      });
+      if (risky.length === 0) return inner(args, signal, observer, call);
+      return gateWrite({
+        tool: "apply_changes",
+        args,
+        target: risky.map((file) => file.path).join(", "),
+        concern: risky.map((file) => (risky.length > 1 ? `${file.path}: ${file.concern}` : file.concern)).join(" "),
+        fix: "Make smaller, more targeted edits that keep everything that should stay.",
+        instead: "make smaller, more targeted edits",
+        verb: "make these changes to",
+      }, inner, host, signal, observer, call);
+    };
+  }
+
+  /** A risky write: JEV judges it; a confident proceed runs it, a revise blocks it, else the user decides. */
+  async function gateWrite(
+    action: { tool: string; args: unknown; target: string; concern: string; fix: string; instead: string; verb: string },
+    inner: HostToolHandler,
+    host: RunHost,
+    signal: AbortSignal,
+    observer: ToolExecutionObserver,
+    call: HostToolCall | undefined,
+  ): ReturnType<HostToolHandler> {
+    const { tool, args, target, concern, fix, instead, verb } = action;
+    const result = await review(tool, args, concern, signal, observer, call);
+    if (approved(result)) {
+      settle(result.statsId, "allowed");
+      return inner(args, signal, observer, call);
+    }
+    if (result.scored?.verdict === "revise") {
+      return blocked(result, concern, fix);
+    }
+    if (!host.askQuestion) {
+      settle(result.statsId, "blocked_unattended");
+      return {
+        ok: false,
+        error: `Not written: ${concern} ${describeReview(result)} No user is available to approve it; ${instead} instead.`,
+      };
+    }
+    let answer: string;
+    try {
+      answer = await host.askQuestion({
+        requestId: crypto.randomUUID(),
+        question: `Allow the agent to ${verb} ${target}? ${concern} ${describeReview(result)}`,
+        options: [
+          { label: "Allow", description: "Write the file as the agent proposed." },
+          { label: "Block", description: `Don't write it; the agent is told to ${instead} instead.` },
+        ],
+      }, signal);
+    } catch (error: unknown) {
+      if (signal.aborted) throw error;
+      settle(result.statsId, "blocked_unattended");
+      return { ok: false, error: `Not written: ${concern} The user could not be asked for approval.` };
+    }
+    if (answer.trim().toLowerCase() === "allow") {
+      settle(result.statsId, "user_allowed");
+      return inner(args, signal, observer, call);
+    }
+    settle(result.statsId, "user_blocked");
+    const said = answer.trim() && answer.trim().toLowerCase() !== "block" ? ` The user said: ${answer.trim()}` : "";
+    return { ok: false, error: `The user blocked this write. ${concern}${said}` };
   }
 
   function wrapCommand(inner: HostToolHandler): HostToolHandler {
@@ -244,6 +281,7 @@ export function createRiskReview(dependencies: RiskReviewDependencies) {
     wrap(handlers: Record<string, HostToolHandler>, host: RunHost): Record<string, HostToolHandler> {
       if (handlers.write_file) handlers.write_file = wrapWrite(handlers.write_file, host);
       if (handlers.edit_file) handlers.edit_file = wrapWrite(handlers.edit_file, host, "edit_file");
+      if (handlers.apply_changes) handlers.apply_changes = wrapChanges(handlers.apply_changes, host);
       if (handlers.run_command) handlers.run_command = wrapCommand(handlers.run_command);
       return handlers;
     },

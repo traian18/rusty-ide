@@ -4,6 +4,7 @@
 // edit proves nothing about the code as it is left.
 // ============================================================
 
+import { hintedCheck, keptChanges } from "../activityHints";
 import type { HostToolHandler } from "../CoreHarness";
 
 export interface PassCheck {
@@ -45,6 +46,18 @@ export function recordingChecks(handler: HostToolHandler, log: PassCheckLog): Ho
     if (typeof input.check === "string" && !narrowed && input.background !== true) {
       log.record(input.check.trim().toLowerCase(), outcome.ok, String(outcome.ok ? outcome.output : outcome.error));
     }
+    return outcome;
+  };
+}
+
+/** apply_changes: its edits count as an edit (kept even when its check failed), and the
+ * check it ran after them as that check's latest result. */
+export function recordingChanges(handler: HostToolHandler, log: PassCheckLog): HostToolHandler {
+  return async (args, signal, observer, call) => {
+    const outcome = await handler(args, signal, observer, call);
+    if (keptChanges(outcome)) log.edited();
+    const check = hintedCheck(outcome);
+    if (check && !check.narrowed) log.record(check.check, check.passed, String(outcome.ok ? outcome.output : outcome.error));
     return outcome;
   };
 }

@@ -101,6 +101,18 @@ describe("edit notices", () => {
     expect(guidelineBrief({ status: "ok", sections: { files: [{ path: "a.rs", rules: [], style: [] }] } })).toBeUndefined();
   });
 
+  it("checks every file apply_changes changed in one host call, even when its own check failed", async () => {
+    const mode = (call: unknown) => (call as { arguments?: { mode?: string; targets?: string[] } } | undefined)?.arguments;
+    invoke.mockImplementation((_cmd: string, call: unknown) => Promise.resolve(mode(call)?.mode === "rules" ? { result: { status: "ok", sections: { files: [] } } } : violations(1, [{ severity: "error", rule: "no-unwrap" }])));
+    const changes = vi.fn().mockResolvedValue({ ok: false, error: "CHECK typecheck (ide): FAILED", hints: [{ kind: "files_changed", paths: ["src/a.rs", "src/b.rs"] }] });
+    const result = await withGuidelineNotices(changes, "/ws", undefined, newGuidelineBriefs())({ edits: [{ path: "src/a.rs" }, { path: "src/b.rs" }, { path: "src/a.rs" }] }, signal);
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error).toMatch(/^CHECK typecheck \(ide\): FAILED[\s\S]*no-unwrap/);
+    expect(result.hints?.[0]).toEqual({ kind: "files_changed", paths: ["src/a.rs", "src/b.rs"] });
+    const checks = invoke.mock.calls.map(([, call]) => mode(call)).filter((args) => args?.mode === "check");
+    expect(checks).toEqual([expect.objectContaining({ targets: ["src/a.rs", "src/b.rs"] })]);
+  });
+
   it("leaves a failed edit alone", async () => {
     const edit = vi.fn().mockResolvedValue({ ok: false, error: "no match" });
     expect(await withGuidelineNotices(edit, "/ws", undefined)({ path: "a.rs" }, signal)).toEqual({ ok: false, error: "no match" });

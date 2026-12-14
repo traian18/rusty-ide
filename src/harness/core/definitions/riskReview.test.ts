@@ -71,7 +71,8 @@ function setup(options: { response?: unknown; post?: ReturnType<typeof vi.fn>; a
     } as CommandPermissionRequest, new AbortController().signal);
     return decision === "deny" ? { ok: false, error: "Command denied by the user." } : { ok: true, output: "ran" };
   });
-  const handlers = review.wrap({ write_file: write, edit_file: edit, run_command: command }, host);
+  const changes = vi.fn<HostToolHandler>(async () => ({ ok: true, output: "APPLIED" }));
+  const handlers = review.wrap({ write_file: write, edit_file: edit, apply_changes: changes, run_command: command }, host);
   const call = { runId: "run-1", sessionId: "s1", toolCallId: "c1", configureExecution: async () => {} };
   const signal = new AbortController().signal;
   return {
@@ -81,11 +82,13 @@ function setup(options: { response?: unknown; post?: ReturnType<typeof vi.fn>; a
     reviewedHost,
     write,
     edit,
+    changes,
     command,
     // Like a model told to replace a whole file: `overwrite` is what lets write_file through.
     writeFile: (content: string, extra: Record<string, unknown> = { overwrite: true }) => handlers.write_file({ path: "server.ts", content, ...extra }, signal, undefined, call),
     editFile: (old_string: string, new_string: string) => handlers.edit_file({ path: "server.ts", old_string, new_string }, signal, undefined, call),
     run: (program: string, argv: string[]) => handlers.run_command({ program, args: argv }, signal, undefined, call),
+    applyChanges: (edits: Record<string, unknown>[]) => handlers.apply_changes({ edits }, signal, undefined, call),
   };
 }
 
@@ -238,6 +241,34 @@ describe("risky edit review", () => {
     const unattended = setup({ existing: ORIGINAL, response: STOP });
     const outcome = await unattended.editFile(FIRST_25, "");
     expect(!outcome.ok && outcome.error).toContain("make a smaller, more targeted edit instead");
+  });
+
+  it("judges apply_changes by the files its edits would produce, all before anything is written", async () => {
+    const small = setup({ existing: ORIGINAL, response: REVISE });
+    await small.applyChanges([{ path: "server.ts", old_string: "const line1 = 1;", new_string: "const line1 = 2;" }]);
+    expect(small.changes).toHaveBeenCalledTimes(1);
+    expect(small.post).not.toHaveBeenCalled();
+
+    // The first edit is harmless; the second leaves a placeholder in the same file.
+    const risky = setup({ existing: ORIGINAL, response: REVISE });
+    const outcome = await risky.applyChanges([
+      { path: "server.ts", old_string: "const line1 = 1;", new_string: "const line1 = 2;" },
+      { path: "server.ts", old_string: "const line0 = 0;", new_string: "// ... rest of the file unchanged" },
+    ]);
+    expect(risky.changes).not.toHaveBeenCalled();
+    expect(outcome).toEqual({ ok: false, error: expect.stringMatching(/^Blocked before it ran\. The new content contains a placeholder/) });
+    expect(!outcome.ok && outcome.error).toContain("Make smaller, more targeted edits");
+
+    const askQuestion = vi.fn<NonNullable<RunHost["askQuestion"]>>(async () => "Allow");
+    const asked = setup({ existing: ORIGINAL, response: STOP, askQuestion });
+    expect(await asked.applyChanges([{ path: "server.ts", old_string: FIRST_25, new_string: "" }])).toMatchObject({ ok: true });
+    expect(askQuestion.mock.calls[0][0].question).toMatch(/^Allow the agent to make these changes to server\.ts\?/);
+    expect(asked.changes).toHaveBeenCalledTimes(1);
+
+    const broken = setup({ existing: ORIGINAL });
+    await broken.applyChanges([{ path: "server.ts", old_string: "no such text", new_string: "x" }]);
+    expect(broken.changes).toHaveBeenCalledTimes(1);
+    expect(broken.post).not.toHaveBeenCalled();
   });
 
   it("hands an edit that cannot apply straight to the handler, which reports why", async () => {

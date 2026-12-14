@@ -63,7 +63,7 @@ function coversTool(when: Json | undefined, tool: string): boolean {
 export function profileMayEdit(profile: JsonObject | undefined): boolean {
   if (!profile) return true;
   const tools = profile.tools;
-  if (isObject(tools) && tools.type === "allow_list" && Array.isArray(tools.tools) && !tools.tools.some((tool) => tool === "write_file" || tool === "edit_file")) return false;
+  if (isObject(tools) && tools.type === "allow_list" && Array.isArray(tools.tools) && !tools.tools.some((tool) => tool === "write_file" || tool === "edit_file" || tool === "apply_changes")) return false;
   const rules = Array.isArray(profile.rules) ? profile.rules : [];
   const denies = rules.some((rule) =>
     isObject(rule) && rule.on === "PreToolUse" && isObject(rule.do) && "deny" in rule.do && coversTool(rule.when, "write_file"),

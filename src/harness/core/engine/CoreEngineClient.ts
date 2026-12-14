@@ -115,7 +115,10 @@ export interface LifecycleRecovery {
 
 /** A host tool's answer. `hints` are facts for the harness (a guideline
  * violation, a delivered approach guide); the model never sees them. */
-export type HostToolOutcome = { ok: true; output: unknown; hints?: ToolHint[] } | { ok: false; error: unknown };
+/** `hints` are facts for the harness, never shown to the model; a failed
+ * outcome may carry them too (a combined edit-and-check whose check failed
+ * still changed files). */
+export type HostToolOutcome = { ok: true; output: unknown; hints?: ToolHint[] } | { ok: false; error: unknown; hints?: ToolHint[] };
 
 export type HostExecuteOutcome = { ok: true; result: ExecutionResult } | { ok: false; error: ExecutionError };
 
@@ -180,7 +183,7 @@ export class CoreEngineClient implements CoreEngine {
       callId,
       ok: outcome.ok,
       output: outcome.ok ? outcome.output : outcome.error,
-      ...(outcome.ok && outcome.hints?.length ? { hints: outcome.hints } : {}),
+      ...(outcome.hints?.length ? { hints: outcome.hints } : {}),
     });
   }
 

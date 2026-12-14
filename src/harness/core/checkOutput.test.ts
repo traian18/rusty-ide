@@ -164,6 +164,22 @@ describe("parseCheckOutput on documented formats", () => {
     ]);
   });
 
+  it("keeps the symbol and location javac prints below an error", () => {
+    const maven = [
+      "[ERROR] /repo/src/test/java/AppTest.java:[16,9] cannot find symbol",
+      "[ERROR]   symbol:   method sendInvite(java.lang.String)",
+      "[ERROR]   location: class com.example.Mailer",
+      "[ERROR] /repo/src/main/java/App.java:[4,20] incompatible types: int cannot be converted to java.lang.String",
+      "[INFO] 2 errors",
+    ].join("\n");
+    expect(parseCheckOutput(maven).issues.map((issue) => issue.message)).toEqual([
+      "cannot find symbol (symbol: method sendInvite(java.lang.String); location: class com.example.Mailer)",
+      "incompatible types: int cannot be converted to java.lang.String",
+    ]);
+    const javac = ["Main.java:5: error: cannot find symbol", "    foo();", "    ^", "  symbol:   method foo()", "  location: class Main", "1 error"].join("\n");
+    expect(parseCheckOutput(javac).issues[0].message).toBe("cannot find symbol (symbol: method foo(); location: class Main)");
+  });
+
   it("reads tsc --pretty and the jest tally", () => {
     const output = ["src/a.ts:1:14 - error TS2322: Type 'string' is not assignable to type 'number'.", "  ● math › adds", "Tests:       1 failed, 5 passed, 6 total"].join("\n");
     const { issues, summary } = parseCheckOutput(output);
@@ -279,6 +295,18 @@ describe("parseCheckOutput: how many tests ran", () => {
     expect(ran("ok  \texample.com/m/parser\t0.012s\n?   \texample.com/m/cmd\t[no test files]\n")).toBe(1);
     expect(ran("ok  \texample.com/m/parser\t0.002s [no tests to run]\n?   \texample.com/m/cmd\t[no test files]\n")).toBe(0);
     expect(ran("FAIL\texample.com/m/parser\t0.010s\nFAIL\n")).toBe(1);
+  });
+
+  it("reads Maven's module totals and Gradle's no-match message", () => {
+    const surefire = "[INFO] --- surefire:3.2.2:test (default-test) @ CoreServiceAPI ---\n";
+    const matched = `${surefire}[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in com.x.LeaveTest\n[INFO] \n[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 1\n[INFO] BUILD SUCCESS\n`;
+    expect(ran(matched)).toBe(2);
+    expect(parseCheckOutput(matched).summary).toBe("Tests run: 3, Failures: 0, Errors: 0, Skipped: 1");
+    // -Dtest matching no class with failIfNoSpecifiedTests=false: surefire starts, prints no total, and the build succeeds
+    expect(ran(`${surefire}[INFO] ------------------------------------------------------------------------\n[INFO] BUILD SUCCESS\n`)).toBe(0);
+    expect(ran("Execution failed for task ':test'.\n> No tests found for given includes: [com.x.NoSuchTest](--tests filter)\n")).toBe(0);
+    // a compile failure stops Maven before surefire: unknown, not a filter that matched nothing
+    expect(ran("[ERROR] COMPILATION ERROR :\n[INFO] BUILD FAILURE\n")).toBeUndefined();
   });
 
   it("stays unknown when the run broke before any test started, so a broken run is never mistaken for a filter that matched nothing", () => {

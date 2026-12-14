@@ -126,11 +126,40 @@ describe("narrowTestCheck", () => {
     });
   });
 
+  describe("maven", () => {
+    const maven = check({ program: "./mvnw", args: ["test"], runner: "maven", cwd: "api" });
+    const tail = ["-Dsurefire.failIfNoSpecifiedTests=false", "-DfailIfNoTests=false"];
+
+    it("runs a test file's class with -Dtest, narrowed to methods by test_name", () => {
+      expect(argsFor(maven, { file: "api/src/test/java/com/wbc/VacationServiceTest.java" })).toEqual(["./mvnw", "test", "-Dtest=VacationServiceTest", ...tail]);
+      expect(argsFor(maven, { file: "api/src/test/java/com/wbc/VacationServiceTest.java", name: "rejects" })).toEqual(["./mvnw", "test", "-Dtest=VacationServiceTest#*rejects*", ...tail]);
+      expect(argsFor(maven, { name: "VacationServiceTest#rejectsEmpty" })).toEqual(["./mvnw", "test", "-Dtest=VacationServiceTest#rejectsEmpty", ...tail]);
+      expect(argsFor(maven, { file: "src/a.test.ts" })).toBe("inapplicable");
+    });
+
+    it("refuses a test_name that is not a class, or that the -Dtest syntax cannot carry", () => {
+      for (const selector of [{ name: "rejects empty input" }, { name: "rejectsEmpty" }, { file: "src/test/java/FooTest.java", name: "a,b" }]) {
+        expect(narrowTestCheck(maven, selector)).toMatchObject({ ok: false, kind: "invalid" });
+      }
+    });
+  });
+
+  describe("gradle", () => {
+    const gradle = check({ program: "./gradlew", args: ["test"], runner: "gradle" });
+
+    it("runs a test file's package-qualified class with --tests", () => {
+      expect(argsFor(gradle, { file: "src/test/kotlin/com/x/ParserTest.kt" })).toEqual(["./gradlew", "test", "--tests", "com.x.ParserTest"]);
+      expect(argsFor(gradle, { file: "src/test/java/com/x/ParserTest.java", name: "empty" })).toEqual(["./gradlew", "test", "--tests", "com.x.ParserTest.*empty*"]);
+      expect(argsFor(gradle, { file: "tests/ParserTest.java" })).toEqual(["./gradlew", "test", "--tests", "*ParserTest"]);
+      expect(argsFor(gradle, { name: "ParserTest#empty" })).toEqual(["./gradlew", "test", "--tests", "ParserTest.empty"]);
+    });
+  });
+
   it("says plainly that a runner it does not know cannot be narrowed, and what to do instead", () => {
     for (const unknown of [check({}), check({ program: "mvn", args: ["test"] }), check({ runner: undefined, program: "dotnet", args: ["test"] })]) {
       const result = narrowTestCheck(unknown, { name: "x" });
       expect(result).toMatchObject({ ok: false, kind: "unsupported" });
-      expect(result.ok ? "" : result.error).toMatch(/vitest, jest, pytest, cargo test and go test.*run_command/);
+      expect(result.ok ? "" : result.error).toMatch(/vitest, jest, pytest, cargo test, go test, Maven and Gradle.*run_command/);
     }
   });
 });

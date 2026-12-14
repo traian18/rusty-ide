@@ -1,3 +1,4 @@
+import { CheckResults } from './checkBaseline';
 import type { HostToolHandler } from './CoreHarness';
 
 type Outcome = Awaited<ReturnType<HostToolHandler>>;
@@ -8,6 +9,8 @@ export interface CheckEvidence { id: string; key: string; fingerprint: string; r
  */
 export class CheckEvidenceLedger {
   private entries = new Map<string, CheckEvidence>();
+  /** Each check's last full result, kept across invalidation: what the next result is compared with. */
+  readonly results = new CheckResults();
   private unavailable = false;
   constructor(private snapshot: () => Promise<string>) {}
   async fingerprint(): Promise<string | undefined> { if (this.unavailable) return undefined; try { return await this.snapshot(); } catch { this.unavailable = true; return undefined; } }

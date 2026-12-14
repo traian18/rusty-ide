@@ -34,15 +34,18 @@ function toolsSection(tools: string[]): string {
     has(tools, "search_codebase") && "'search_codebase' to find text",
     has(tools, "list_files") && "'list_files' to see what exists",
     has(tools, "read_file") && "'read_file' to read",
-    has(tools, "edit_file") && "'edit_file' to change",
+    has(tools, "apply_changes") ? "'apply_changes' to change" : has(tools, "edit_file") && "'edit_file' to change",
   ].filter(Boolean);
   return `Using your tools well:
-${dedicated.length ? `- Use the dedicated tools instead of the shell: ${dedicated.join(", ")}. The shell is the last resort.\n` : ""}- Make independent calls in the same turn (reading several files, running several searches) instead of one after another. Make a call that depends on a result only after you have the result.
+${dedicated.length ? `- Use the dedicated tools instead of the shell: ${dedicated.join(", ")}. The shell is the last resort.\n` : ""}${has(tools, "apply_changes") ? `${APPLY_CHANGES_PRACTICE}\n` : ""}- Make independent calls in the same turn (reading several files, running several searches) instead of one after another. Make a call that depends on a result only after you have the result.
 - Search before you read, and read before you change anything. Read the part of a file you need, not all of a large one; do not read the same file again unless it may have changed.
 - Start broad (the structure, a search), then narrow to the files that matter. When you do not know where something lives, search for a name that must appear in it (an error message, a route, a type) rather than browsing folders.
 - A tool result is evidence about the workspace as it was at that moment. After you change a file, what you read earlier may be out of date.
 - When a tool fails, read its message. Fix what it names (a wrong path, a missing argument), or take a different route; do not repeat the same call.`;
 }
+
+/** Why one call per step: runs that edited one change per turn and checked late, or never (2026-12-13 trajectories). */
+const APPLY_CHANGES_PRACTICE = "- Change code with 'apply_changes': put all the edits of one step in a single call, and it runs the project's check on them. When it reports errors, fix them with the next apply_changes; the errors in your files come with their lines, so you need not read them again. Use it for files no check covers too (documentation, configuration): it runs no check there. Use 'run_check' for the tests and the final full check.";
 
 const EDITING = `Changing code:
 - Read the code you are about to change and the code around it. Keep its style, naming, error handling and structure; a change should look like the rest of the file.
@@ -115,7 +118,7 @@ const STEP_PLAN = `Your step's plan (every step makes one, however short the ste
 /** Rusty's own routine: the repository tools as standard practice, built from the tools on offer. */
 function rustyPractice(tools: string[], mode: WorkingMethodMode): string {
   if (!has(tools, "repo_context")) return "";
-  const edits = has(tools, "edit_file", "write_file") && !mode.planOnly;
+  const edits = has(tools, "edit_file", "write_file", "apply_changes") && !mode.planOnly;
   const steps = [
     "Orient with context, not with files. Before you open files, ask what they are: 'repo_context' for a file or folder (put several targets in one call), 'repo_symbol' for one function or class, 'repo_wiki' for the documentation page of an area. Read source only for what these do not answer; 'complete' in an answer means you already have the whole code.",
     has(tools, "repo_overview") && "Know the repository once per conversation: 'repo_overview' when the project is new to you, unless the documentation in this prompt already describes it.",
@@ -133,7 +136,7 @@ function rustyPractice(tools: string[], mode: WorkingMethodMode): string {
 /** The working-method text for a granted tool set; empty when the chat has no tools. */
 export function workingMethod(tools: string[], mode: WorkingMethodMode = {}): string {
   if (tools.length === 0) return "";
-  const canEdit = has(tools, "edit_file", "write_file") && !mode.planOnly;
+  const canEdit = has(tools, "edit_file", "write_file", "apply_changes") && !mode.planOnly;
   const canCheck = has(tools, "run_check", "run_command") && !mode.planOnly;
   const sections: string[] = [APPROACH];
   if (mode.planOnly) sections.push(PLAN_ONLY);

@@ -66,7 +66,7 @@ export const CHECK_MAX_MS = LONG_RUN_MAX_MS;
 export const RUN_CHECK_TOOL: HostToolSpec = {
   name: "run_check",
   description:
-    "Run one of the project's own checks and get a clear pass or fail, instead of guessing a command. The commands come from project_info (package.json scripts, Cargo, pyproject, go.mod, Makefile), so you do not need to know them. The result starts with PASSED or FAILED. A failure lists its errors as file:line: message, shows test tallies, and says whether the cause is the code or the environment (missing project dependencies may need installation; a missing executable is an environment blocker and cannot be fixed by invoking that same program again). A failing check is reported as a failed tool call. To run just one test while you work on it, give the test check test_name (a name or part of one) and/or test_file; this works for vitest, jest, pytest, cargo test and go test, and a filter that matches no test is reported as FAILED, not as a pass. Use focused checks while implementing a task; run required integration checks at the final validation stage. Matching host evidence may be reused within this run; set fresh for independent execution. In a workspace with several projects, pass path to choose one. As with run_command, each command is shown to the user for approval. Use run_command only for something this cannot express.",
+    "Run one of the project's own checks and get a clear pass or fail, instead of guessing a command. The commands come from project_info (package.json scripts, Cargo, pyproject, go.mod, Makefile), so you do not need to know them. The result starts with PASSED or FAILED. A failure lists its errors as file:line: message, shows test tallies, and says whether the cause is the code or the environment (missing project dependencies may need installation; a missing executable is an environment blocker and cannot be fixed by invoking that same program again). A failing check is reported as a failed tool call. To run just one test while you work on it, give the test check test_name (a name or part of one) and/or test_file; this works for vitest, jest, pytest, cargo test, go test, Maven and Gradle (which select by class: test_file, or test_name as Class or Class#method), and a filter that matches no test is reported as FAILED, not as a pass. Use focused checks while implementing a task; run required integration checks at the final validation stage. Matching host evidence may be reused within this run; set fresh for independent execution. In a workspace with several projects, pass path to choose one. As with run_command, each command is shown to the user for approval. Use run_command only for something this cannot express.",
   input_schema: {
     type: "object",
     properties: {
@@ -94,7 +94,7 @@ export const RUN_CHECK_TOOL: HostToolSpec = {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-interface DetectedRunInput {
+export interface DetectedRunInput {
   path?: unknown;
   timeout_seconds?: unknown;
   test_name?: unknown;
@@ -118,7 +118,7 @@ function narrowAll(checks: Check[], selector: TestSelector): { ok: true; checks:
  * and `install_dependencies`, which differ only in which detected command they
  * mean and how they describe it.
  */
-async function runDetected(options: CheckToolOptions, id: CheckId, input: DetectedRunInput, signal: AbortSignal): Promise<Outcome> {
+export async function runDetected(options: CheckToolOptions, id: CheckId, input: DetectedRunInput, signal: AbortSignal, sink?: CheckReportSink): Promise<Outcome> {
   const { workspaceRoot, host } = options;
   const installing = id === "install";
   if (!workspaceRoot.trim()) {
@@ -204,6 +204,7 @@ async function runDetected(options: CheckToolOptions, id: CheckId, input: Detect
     if (run.status === "refused") {
       const consequence = installing ? "so nothing was installed" : "so this check is incomplete and proves nothing";
       const stopped = `Stopped: ${run.error} \`${formatCommand(command)}\` was not run, ${consequence}.`;
+      if (sink) sink.refused = true;
       return { ok: false, error: outcomes.length > 0 ? `${formatCheckReport(report())}\n\n${stopped}` : stopped };
     }
     const base = { command: formatCommand(command), cwd: detected.cwd, note: detected.note, program: command.program };
@@ -241,10 +242,20 @@ async function runDetected(options: CheckToolOptions, id: CheckId, input: Detect
     usual !== undefined && !ranToEnd ? `It ran to the end in ${formatDuration(usual)} last time.` : undefined,
   ].filter(Boolean);
   const text = [formatCheckReport(report()), ...notes].join("\n");
+  if (sink) sink.report = report();
+  if (!signal.aborted) options.evidence?.results.record(report());
   const result: Outcome = reportPassed(report()) && !signal.aborted ? { ok: true, output: text } : { ok: false, error: text };
   const receipt = options.evidence?.record(evidenceKey, before, await options.evidence.fingerprint(), result);
   return receipt && result.ok ? { ok: true, output: `${text}\nHost evidence: ${receipt.id}` } : result;
   }
+}
+
+/** What a caller of `runDetected` learns beyond its text: the parsed report of
+ * a check that ran, or that the user refused a command. A reused result
+ * leaves it empty. */
+export interface CheckReportSink {
+  report?: CheckReport;
+  refused?: boolean;
 }
 
 export function runCheckTool(options: CheckToolOptions): HostToolHandler {

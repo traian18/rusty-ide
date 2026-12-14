@@ -6,7 +6,8 @@
 // the runner's own flags have to be passed through it, and each runner takes
 // them differently: vitest and jest want `-t <regex>` for a name and a path
 // for a file, pytest `-k` and a path, `cargo test` a positional name or
-// `--test <file stem>`, `go test` `-run <regex>` and a package path. Only
+// `--test <file stem>`, `go test` `-run <regex>` and a package path, Maven
+// `-Dtest=Class#method` and Gradle `--tests <class pattern>`. Only
 // runners whose syntax is known are narrowed; for any other, the caller is
 // told to run the whole check or use `run_command`, never handed a guess.
 //
@@ -154,11 +155,59 @@ export function narrowTestCheck(check: Check, selector: TestSelector): Narrowing
       return narrowed(check, args);
     }
 
+    case "maven":
+    case "gradle":
+      return narrowJvm(check, check.runner, selector);
+
     default:
       return {
         ok: false,
         kind: "unsupported",
-        error: `The test command (${[check.program, ...check.args].join(" ")}) is not one run_check can narrow to a single test; it knows vitest, jest, pytest, cargo test and go test. Run the whole test check, or use run_command with that runner's own filter option.`,
+        error: `The test command (${[check.program, ...check.args].join(" ")}) is not one run_check can narrow to a single test; it knows vitest, jest, pytest, cargo test, go test, Maven and Gradle. Run the whole test check, or use run_command with that runner's own filter option.`,
       };
   }
+}
+
+const JVM_TEST_FILE = /\.(?:java|kt|groovy|scala)$/;
+/** A class or method name, with the `*` wildcard both runners take. */
+const JVM_NAME = /^[\w$*]+$/;
+/** A class pattern, optionally package-qualified and with `#method` (Maven's syntax). */
+const JVM_PATTERN = /^[\w$.*]+(?:#[\w$*]+)?$/;
+
+/**
+ * Maven (Surefire) and Gradle select tests by class, not by file. A file becomes its class: its
+ * simple name for Maven (`-Dtest=FooTest`), its package-qualified name for Gradle when the path
+ * shows the package (`src/test/java/com/x/FooTest.java` -> `com.x.FooTest`). A test_name narrows
+ * a file to the methods containing it; alone it must name a class, or `Class#method`.
+ */
+function narrowJvm(check: Check, runner: "maven" | "gradle", { name, file }: TestSelector): Narrowing {
+  let className: string | undefined;
+  let qualified: string | undefined;
+  if (file !== undefined) {
+    if (!JVM_TEST_FILE.test(file)) return inapplicable(check, file, "a Java, Kotlin, Groovy or Scala test file");
+    const path = file.replace(JVM_TEST_FILE, "");
+    className = path.split("/").pop()!;
+    const packaged = /(?:^|\/)src\/[^/]+\/(?:java|kotlin|groovy|scala)\/(.+)$/.exec(path);
+    qualified = packaged ? packaged[1].replace(/\//g, ".") : undefined;
+  }
+  if (name !== undefined && !(file !== undefined ? JVM_NAME : JVM_PATTERN).test(name)) {
+    return {
+      ok: false,
+      kind: "invalid",
+      error: file !== undefined
+        ? `With test_file, test_name is part of a test method's name (letters, digits, _ and *), such as "rejectsEmpty".`
+        : `${runner === "maven" ? "Maven" : "Gradle"} selects tests by class: give test_file, or test_name as a class name or Class#method, such as "VacationServiceTest#rejectsEmpty".`,
+    };
+  }
+  if (name !== undefined && file === undefined && !/^[A-Z*]/.test(name.split(".").pop() ?? "")) {
+    return { ok: false, kind: "invalid", error: `"${name}" does not look like a test class. Give test_file with the test's file, and test_name with part of the method's name.` };
+  }
+  if (runner === "maven") {
+    const pattern = file !== undefined ? `${className}${name !== undefined ? `#*${name}*` : ""}` : name!;
+    // Modules of a multi-module build without a matching test must not fail the run.
+    return narrowed(check, [...check.args, `-Dtest=${pattern}`, "-Dsurefire.failIfNoSpecifiedTests=false", "-DfailIfNoTests=false"]);
+  }
+  const target = file !== undefined ? (qualified ?? `*${className}`) : name!.replace("#", ".");
+  const pattern = file !== undefined && name !== undefined ? `${target}.*${name}*` : target;
+  return narrowed(check, [...check.args, "--tests", pattern]);
 }
