@@ -29,7 +29,7 @@ const TodoItems: React.FC<{ todos: Todo[]; isRunning: boolean }> = ({ todos, isR
           } ${status === "completed" || status === "cancelled" ? "line-through opacity-70" : ""}`}
         >
           <span className="mt-0.5 flex-shrink-0" style={todo.level ? { marginLeft: `${todo.level * 12}px` } : undefined}>{STATUS_ICON[status]}</span>
-          <span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
             {todo.kind && todo.kind !== "work" && <span className="mr-1 text-[10px] font-mono uppercase tracking-wider text-[var(--color-status-info)]">{todo.kind}</span>}
             {todo.content}
             {todo.note && <span className="block text-[10px] text-[var(--text-muted)] no-underline">{todo.note}</span>}
@@ -52,7 +52,7 @@ const EarlierStep: React.FC<{ plan: StepPlan }> = ({ plan }) => {
         className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-light)] cursor-pointer border-none bg-transparent text-left"
       >
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-        <span className="flex-1">{plan.label}</span>
+        <span className="flex-1 min-w-0 [overflow-wrap:anywhere]">{plan.label}</span>
         <span className="text-[10px] font-mono">{doneCount(plan.todos)}/{plan.todos.length}</span>
       </button>
       {open ? <TodoItems todos={plan.todos} isRunning={false} /> : null}
@@ -105,9 +105,9 @@ export const PlanPanel: React.FC<PlanPanelProps> = ({ plan, steps = [], isRunnin
       className="absolute right-3 top-24 z-20 w-72 max-h-[60%] flex flex-col rounded-lg border border-[var(--border-color)] bg-[var(--bg-sidebar)] shadow-2xl overflow-hidden"
     >
       <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-color)] flex-shrink-0">
-        <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[var(--text-light)]">
-          <ListChecks size={12} />
-          <span>{title}</span>
+        <div className="flex items-center min-w-0 space-x-2 text-xs font-mono font-bold text-[var(--text-light)]">
+          <ListChecks size={12} className="flex-shrink-0" />
+          <span className="truncate" title={title}>{title}</span>
           <span className="text-[10px] text-[var(--text-muted)]">{done}/{todos.length}</span>
         </div>
         <button
@@ -120,7 +120,7 @@ export const PlanPanel: React.FC<PlanPanelProps> = ({ plan, steps = [], isRunnin
           <ChevronRight size={12} />
         </button>
       </div>
-      <div className="overflow-y-auto">
+      <div className="overflow-y-auto overflow-x-hidden">
         {steps.slice(0, -1).map((earlier) => (
           <EarlierStep key={earlier.key} plan={earlier} />
         ))}
