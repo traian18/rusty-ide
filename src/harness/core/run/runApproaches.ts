@@ -1,5 +1,5 @@
 // A run's approach guides on the IDE side (spec 0003): the chat items and log lines for
-// deliveries, the outcome records when the run settles, and the IDE's own `approach.find` when
+// deliveries, the outcome records when the run settles, and the IDE's own `approach_find` when
 // the helper setting registered it.
 
 import type { HostToolHandler } from "../CoreHarness";
@@ -27,7 +27,7 @@ export class RunApproaches {
     return GUIDED.has(this.capability()) ? withApproachGuides(recipe) : recipe;
   }
 
-  /** Takes the opened session's recipe: where outcomes go, and whether the IDE answers `approach.find`. */
+  /** Takes the opened session's recipe: where outcomes go, and whether the IDE answers `approach_find`. */
   bind(recipe: SessionRecipe): void {
     this.workspaceRoot = recipe.workspace.root;
     this.helperFind = recipe.approaches?.host_find === true && Boolean(recipe.host_tools?.some((tool) => tool.name === APPROACH_FIND));
@@ -45,7 +45,7 @@ export class RunApproaches {
     };
   }
 
-  /** The run's host tool handlers, with the helper `approach.find` when the recipe registered it. */
+  /** The run's host tool handlers, with the helper `approach_find` when the recipe registered it. */
   withHelper(handlers: Record<string, HostToolHandler>): Record<string, HostToolHandler> {
     if (!this.helperFind || handlers[APPROACH_FIND]) return handlers;
     const settings = (this.input() as { smartToolSettings?: SmartToolSettingsSnapshot }).smartToolSettings;

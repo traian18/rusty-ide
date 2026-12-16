@@ -9,6 +9,7 @@ const TRIGGERS: Record<string, string> = {
   step: "named by the workflow step",
   signal: "the run monitor saw",
   guideline: "a guideline broke again",
+  task: "the request matched",
   helper: "picked by the helper model",
   model: "loaded by the model",
 };

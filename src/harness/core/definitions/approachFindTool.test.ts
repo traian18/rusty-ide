@@ -26,7 +26,7 @@ function deps(answer: (prompt: string) => Promise<string>, extra: Partial<Approa
   };
 }
 
-describe("approach.find with the helper model (T16)", () => {
+describe("approach_find with the helper model (T16)", () => {
   it("returns the helper's ids with reasons and a condensed excerpt with a delivery hint", async () => {
     const tool = approachFindTool(deps(async () => JSON.stringify({
       matches: [{ id: "debug-failing-check", reason: "the test fails the same way" }, { id: "made-up", reason: "x" }],

@@ -1,13 +1,13 @@
-// The `approach.find` host tool's spec, apart from its handler so the session recipe can name
+// The `approach_find` host tool's spec, apart from its handler so the session recipe can name
 // it without importing the helper model code (see approachFindTool.ts).
 
 import type { HostToolSpec } from "../SessionRecipe";
 
-export const APPROACH_FIND = "approach.find";
+export const APPROACH_FIND = "approach_find";
 
 export const APPROACH_FIND_TOOL: HostToolSpec = {
   name: APPROACH_FIND,
-  description: "Search every approach guide for your situation. Returns up to three matching guide ids with why each applies; read one with approach.load.",
+  description: "Search every approach guide for your situation. Returns up to three matching guide ids with why each applies; read one with approach_load.",
   input_schema: {
     type: "object",
     properties: {

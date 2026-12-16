@@ -8,7 +8,7 @@ import {
 import styles from "./SecretShieldSettings.module.css";
 import rows from "./ApproachGuideSettings.module.css";
 
-/** Approach guide delivery: on/off, the per-run budget and the helper model for `approach.find`. */
+/** Approach guide delivery: on/off, the per-run budget and the helper model for `approach_find`. */
 export const ApproachGuideSettings: React.FC = () => {
   const [settings, setSettings] = React.useState<Settings>(loadApproachGuideSettings);
   const update = (patch: Partial<Settings>) => setSettings(saveApproachGuideSettings({ ...settings, ...patch }));

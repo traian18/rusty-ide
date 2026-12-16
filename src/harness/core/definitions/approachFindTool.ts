@@ -1,4 +1,4 @@
-// `approach.find` answered by the IDE with the smart tools model (spec 0003, T16). Registered
+// `approach_find` answered by the IDE with the smart tools model (spec 0003, T16). Registered
 // only when the "Find guides with the smart tools model" setting is on (recipe `host_find`):
 // the helper reads the guide catalog and the situation and returns guide ids with reasons, and
 // may add a condensed excerpt of the best one (sent with an `approach_delivered` hint so the run
@@ -105,7 +105,7 @@ async function askHelper(deps: ApproachFindDependencies & typeof defaults, situa
   const excerptText = typeof answer.excerpt?.text === "string" ? answer.excerpt.text.trim() : "";
   const excerptGuide = excerptId ? texts.find((text) => text.id === excerptId) : undefined;
   if (excerptGuide && excerptText && matches.some((match) => match.id === excerptGuide.id)) {
-    output.excerpt = { id: excerptGuide.id, version: excerptGuide.version, condensed: true, text: excerptText, note: `condensed by a helper model; approach.load ${excerptGuide.id} reads the whole guide.` };
+    output.excerpt = { id: excerptGuide.id, version: excerptGuide.version, condensed: true, text: excerptText, note: `condensed by a helper model; approach_load ${excerptGuide.id} reads the whole guide.` };
     hints.push({ kind: "approach_delivered", id: excerptGuide.id, version: excerptGuide.version, condensed: true });
   }
   if (matches.length === 0) output.note = "no guide fits this situation; describe the problem in other words, or go on without one.";
@@ -124,7 +124,7 @@ export function approachFindTool(dependencies: ApproachFindDependencies): HostTo
   const deps = { ...defaults, ...dependencies };
   return async (args, signal) => {
     const situation = String((args as { situation?: unknown } | undefined)?.situation ?? "").trim();
-    if (!situation) return { ok: false, error: "approach.find needs a situation: one or two sentences on what is going wrong." };
+    if (!situation) return { ok: false, error: "approach_find needs a situation: one or two sentences on what is going wrong." };
     try {
       if (!deps.helper) return await wordRanking(deps, situation);
       const controller = new AbortController();
@@ -145,7 +145,7 @@ export function approachFindTool(dependencies: ApproachFindDependencies): HostTo
         signal.removeEventListener?.("abort", abort);
       }
     } catch (error) {
-      return { ok: false, error: `approach.find failed: ${error instanceof Error ? error.message : String(error)}` };
+      return { ok: false, error: `approach_find failed: ${error instanceof Error ? error.message : String(error)}` };
     }
   };
 }

@@ -13,7 +13,7 @@ use crate::repository::RepositoryState;
 /// The most matches `approaches_rank` returns.
 const MAX_RANKED: usize = 3;
 
-/// One ranked guide: what `approach.find` returns without a helper model.
+/// One ranked guide: what `approach_find` returns without a helper model.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct RankedGuide {
     pub id: String,
@@ -39,7 +39,7 @@ pub async fn approaches_list(
 }
 
 /// The guides that share words with `situation`, best first: the built-in
-/// `approach.find` ranking over the guides a run here would see.
+/// `approach_find` ranking over the guides a run here would see.
 #[tauri::command]
 pub async fn approaches_rank(
     root: String,

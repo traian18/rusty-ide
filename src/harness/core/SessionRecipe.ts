@@ -134,7 +134,7 @@ export const APPROACH_GUIDE_SKILLS: SkillsSpec = {
  * recipe that already names its skills or approaches keeps them. */
 export function withApproachGuides(recipe: SessionRecipe, settings = loadApproachGuideSettings()): SessionRecipe {
   const approaches = recipe.approaches ?? approachSettingsWire(settings);
-  // With the helper on, the IDE answers `approach.find` (definitions/approachFindTool.ts).
+  // With the helper on, the IDE answers `approach_find` (definitions/approachFindTool.ts).
   const helper = approaches.host_find === true && !recipe.host_tools?.some((tool) => tool.name === APPROACH_FIND_TOOL.name);
   return {
     ...recipe,

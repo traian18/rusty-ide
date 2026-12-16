@@ -111,7 +111,7 @@ import { REPO_WIKI_GUIDE, REPO_WIKI_TOOL, repoWikiTool } from "./repoWikiTool";
 import { RUSTY_DOCS_GUIDE, RUSTY_DOCS_TOOL, rustyDocsTool } from "./rustyDocsTool";
 import { INSTALL_DEPENDENCIES_TOOL, RUN_CHECK_TOOL, installDependenciesTool, runCheckTool } from "./runCheckTool";
 import { EDIT_FILE_TOOL, LIST_FILES_TOOL, OPEN_DOCUMENT_TOOL, READ_FILE_TOOL, SEARCH_CODEBASE_TOOL, WRITE_FILE_TOOL, editTool, grantedToolName, listFilesTool, openDocumentTool, readTool, searchCodebaseTool, writeTool } from "./exploreTools";
-import { flattenHistory, workingSetFor } from "./promptHistory";
+import { flattenHistory, withRequest, workingSetFor } from "./promptHistory";
 import { historyBudgetChars } from "../contextCompaction";
 import { GATED_RUN_COMMAND_TOOL, gatedRunCommandTool } from "./runCommandTool";
 import { JOB_OUTPUT_TOOL, backgroundable, runJobs, withJobNotices } from "./commandJobs";
@@ -577,7 +577,7 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
     return brief ? { ...recipe, system_prompt: `${recipe.system_prompt ?? ""}\n\n${brief}` } : undefined;
   },
 
-  promptText: (input) => `${flattenHistory(input.chatHistory, { budgetChars: historyBudgetChars(input.customProvider, input.model), summary: input.historySummary })}${workingSetFor(input.tabId)}${input.planOnly || input.workflow ? "" : openTodosReminder(input.tabId)}${input.message}`,
+  promptText: (input) => withRequest(`${flattenHistory(input.chatHistory, { budgetChars: historyBudgetChars(input.customProvider, input.model), summary: input.historySummary })}${workingSetFor(input.tabId)}${input.planOnly || input.workflow ? "" : openTodosReminder(input.tabId)}`, input.message),
 
   hostTools: (input, host: RunHost, ctx, onEvent): Record<string, HostToolHandler> => {
     const modifiedFiles = (ctx.scratch.modifiedFiles ??= new Set<string>()) as Set<string>;

@@ -34,7 +34,7 @@ Move through these phases with op "phase". You may go back; say why in note.
 5. refute: before confirming, try to break each hypothesis: the input most likely to fail it, a rival explanation, a verifier subagent told to find a contradiction.
 6. model: write the behaviour model with op "model", one section per flow, state machine, message or file format, sequence (mermaid diagrams welcome). Each statement in it rests on confirmed hypotheses. Then conclude.
 
-Approach guides cover the steps in depth: 'trace-behaviour', 'binary-triage', 'refute-hypothesis', 'investigate-runtime-bug'. Load the one that fits when you enter a phase (approach.load), unless it was already delivered.
+Approach guides cover the steps in depth: 'trace-behaviour', 'binary-triage', 'refute-hypothesis', 'investigate-runtime-bug'. Load the one that fits when you enter a phase (approach_load), unless it was already delivered.
 
 ## Subagents
 

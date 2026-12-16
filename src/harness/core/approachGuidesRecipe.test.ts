@@ -49,14 +49,14 @@ describe("approach guide recipe (T13)", () => {
   });
 });
 
-describe("the helper approach.find (T16)", () => {
+describe("the helper approach_find (T16)", () => {
   it("is offered as a host tool only with the helper on", () => {
     const off = withApproachGuides(base, { ...APPROACH_GUIDE_DEFAULTS, useHelper: false });
-    expect(off.host_tools?.some((tool) => tool.name === "approach.find")).toBeFalsy();
+    expect(off.host_tools?.some((tool) => tool.name === "approach_find")).toBeFalsy();
     const on = withApproachGuides(base, { ...APPROACH_GUIDE_DEFAULTS, useHelper: true });
     expect(on.approaches?.host_find).toBe(true);
-    expect(on.host_tools?.filter((tool) => tool.name === "approach.find")).toHaveLength(1);
-    expect(withApproachGuides(on, { ...APPROACH_GUIDE_DEFAULTS, useHelper: true }).host_tools?.filter((tool) => tool.name === "approach.find")).toHaveLength(1);
+    expect(on.host_tools?.filter((tool) => tool.name === "approach_find")).toHaveLength(1);
+    expect(withApproachGuides(on, { ...APPROACH_GUIDE_DEFAULTS, useHelper: true }).host_tools?.filter((tool) => tool.name === "approach_find")).toHaveLength(1);
   });
 });
 

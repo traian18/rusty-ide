@@ -9,7 +9,7 @@ export interface ApproachGuideSettings {
   maxHostDeliveries: number;
   /** At most this many guide tokens per agent per run. */
   maxTokens: number;
-  /** `approach.find` asks the smart tools model instead of the lexical ranking. */
+  /** `approach_find` asks the smart tools model instead of the lexical ranking. */
   useHelper: boolean;
 }
 

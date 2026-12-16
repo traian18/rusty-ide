@@ -381,7 +381,7 @@ describe("agentChatDefinition", () => {
 
   it("promptText() flattens prior chat history ahead of the message", () => {
     const text = agentChatDefinition.promptText!(input({ chatHistory: [{ role: "user", content: "Use Zod." }] }));
-    expect(text).toBe("User: Use Zod.\n\nAdd a health-check endpoint.");
+    expect(text).toBe("User: Use Zod.\n\nUser: Add a health-check endpoint.");
   });
 
   it("hostTools() wires read_file/write_file/list_files/search_codebase using the run's workspaceRoot and host", () => {

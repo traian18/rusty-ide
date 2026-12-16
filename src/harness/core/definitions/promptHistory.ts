@@ -124,3 +124,10 @@ export function flattenHistory(
   flushGap();
   return `${lines.join("\n\n")}\n\n`;
 }
+
+/** The new request after what is folded ahead of it, labelled like the turns
+ * before it so the core can tell it apart: approach guides' task phrases are
+ * matched against this part only. */
+export function withRequest(before: string, message: string): string {
+  return before ? `${before}${LABELS.user}${message}` : message;
+}

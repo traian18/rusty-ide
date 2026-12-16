@@ -1,5 +1,5 @@
 //! Approach guides in the host (spec 0003): the Tauri commands the Guides
-//! page, the workflow step editor and the helper `approach.find` use.
+//! page, the workflow step editor and the helper `approach_find` use.
 //!
 //! | Module | Responsibility |
 //! |---|---|
