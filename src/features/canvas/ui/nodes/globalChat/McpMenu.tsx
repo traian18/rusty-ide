@@ -1,6 +1,7 @@
 import React from "react";
 import type { McpServer } from "./globalChatTypes";
 import { stopNodePropagation } from "./stopPropagation";
+import { ServerIcon } from "../../../../mcp/ui";
 
 interface McpMenuProps {
   mcpServers: Record<string, McpServer>;
@@ -58,8 +59,9 @@ export const McpMenu: React.FC<McpMenuProps> = ({
                 : "text-[var(--text-normal)] hover:bg-[var(--accent-bg)] hover:text-[var(--text-light)]"
             }`}
           >
-            <span className="truncate">
-              {server.displayName || server.name || name}
+            <span className="flex items-center gap-1.5 min-w-0">
+              <ServerIcon server={{ ...server, name: server.name || name }} size={11} />
+              <span className="truncate">{server.displayName || server.name || name}</span>
             </span>
             <span className="text-[8px] font-mono ml-2 text-[var(--text-muted)]">
               {server.transport.type}

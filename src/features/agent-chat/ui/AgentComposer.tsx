@@ -116,7 +116,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = (props) => (
       agentQuestion={props.agentQuestion}
       onAgentQuestionAnswer={props.onAgentQuestionAnswer}
       promptHistory={props.promptHistory}
-      placeholder="Message agent... (type @ to reference files) or press ↑ to display last prompts"
+      placeholder="Message the agent. Type @ to add a workspace file, ↑ for earlier prompts"
     />
   </div>
 );

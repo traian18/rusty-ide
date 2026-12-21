@@ -4,6 +4,7 @@ import type { McpServerConfig, TransportType, AuthType } from "../../model";
 import { McpIntegrationModal } from "../McpIntegrationModal";
 import { useWorkspaceStore } from "../../../../store";
 import { GitHubIcon, AtlassianIcon } from "./icons";
+import { ServerMark, knownIntegration } from "./serverIdentity";
 import type { McpTabKey } from "../../service/specializedTypes";
 import styles from "./SpecializedMcp.module.css";
 
@@ -66,26 +67,6 @@ export const GenericMcpTab: React.FC<GenericMcpTabProps> = ({ onSelectTab }) => 
     (n) => n !== editing?.name
   );
 
-  const getServerBadge = (server: McpServerConfig) => {
-    const lowerName = server.name.toLowerCase();
-    const lowerDisplay = (server.displayName || "").toLowerCase();
-    if (lowerName.includes("github") || lowerDisplay.includes("github")) {
-      return {
-        label: "GitHub",
-        icon: <GitHubIcon size={12} />,
-        tab: "github" as McpTabKey,
-      };
-    }
-    if (lowerName.includes("atlassian") || lowerDisplay.includes("atlassian") || lowerName.includes("jira")) {
-      return {
-        label: "Atlassian",
-        icon: <AtlassianIcon size={12} />,
-        tab: "atlassian" as McpTabKey,
-      };
-    }
-    return null;
-  };
-
   return (
     <div className={styles.container}>
       <section className={styles.section}>
@@ -96,7 +77,7 @@ export const GenericMcpTab: React.FC<GenericMcpTabProps> = ({ onSelectTab }) => 
           </div>
           <button type="button" onClick={handleAdd} className={styles.buttonPrimary}>
             <Plus size={14} />
-            <span>Add Custom Server</span>
+            <span>Add server</span>
           </button>
         </div>
 
@@ -112,11 +93,11 @@ export const GenericMcpTab: React.FC<GenericMcpTabProps> = ({ onSelectTab }) => 
               <div className={styles.emptyActions}>
                 <button type="button" onClick={() => onSelectTab("github")} className={styles.buttonSecondary}>
                   <GitHubIcon size={13} />
-                  <span>Setup GitHub</span>
+                  <span>Set up GitHub</span>
                 </button>
                 <button type="button" onClick={() => onSelectTab("atlassian")} className={styles.buttonSecondary}>
                   <AtlassianIcon size={13} />
-                  <span>Setup Atlassian</span>
+                  <span>Set up Atlassian</span>
                 </button>
               </div>
             )}
@@ -124,32 +105,34 @@ export const GenericMcpTab: React.FC<GenericMcpTabProps> = ({ onSelectTab }) => 
         ) : (
           <ul className={styles.serverList}>
             {servers.map((server) => {
-              const badge = getServerBadge(server);
+              const known = knownIntegration(server);
               return (
                 <li key={server.name} className={`${styles.serverRow} ${server.enabled ? "" : styles.serverDisabled}`}>
-                  <div className={styles.serverMain}>
-                    <div className={styles.serverNameRow}>
-                      <span className={styles.serverName}>{server.displayName || server.name}</span>
-                      <span className={styles.serverId}>{server.name}</span>
-                      {badge && (
-                        <button
-                          type="button"
-                          onClick={() => onSelectTab?.(badge.tab)}
-                          className={styles.serverLink}
-                          title={`Open specialized ${badge.label} tab`}
-                        >
-                          {badge.icon}
-                          <span>{badge.label}</span>
-                        </button>
-                      )}
+                  <div className={styles.serverIdentity}>
+                    <ServerMark server={server} />
+                    <div className={styles.serverMain}>
+                      <div className={styles.serverNameRow}>
+                        <span className={styles.serverName}>{server.displayName || server.name}</span>
+                        <span className={styles.serverId}>{server.name}</span>
+                        {known?.tab && onSelectTab && (
+                          <button
+                            type="button"
+                            onClick={() => onSelectTab(known.tab!)}
+                            className={styles.serverLink}
+                            title={`Open the ${known.label} setup`}
+                          >
+                            {known.label} setup
+                          </button>
+                        )}
+                      </div>
+                      <span className={styles.serverMeta}>
+                        {TRANSPORT_LABEL[server.transport.type]}
+                        {server.transport.url ? ` · ${server.transport.url}` : ""}
+                        {server.transport.command ? ` · ${server.transport.command} ${(server.transport.args || []).join(" ")}` : ""}
+                        {" · "}
+                        {AUTH_LABEL[server.auth.type]}
+                      </span>
                     </div>
-                    <span className={styles.serverMeta}>
-                      {TRANSPORT_LABEL[server.transport.type]}
-                      {server.transport.url ? ` · ${server.transport.url}` : ""}
-                      {server.transport.command ? ` · ${server.transport.command} ${(server.transport.args || []).join(" ")}` : ""}
-                      {" · "}
-                      {AUTH_LABEL[server.auth.type]}
-                    </span>
                   </div>
 
                   <div className={styles.serverActions}>

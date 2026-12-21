@@ -16,7 +16,7 @@ export function AtlassianMcpHeaderCard({ model }: { model: AtlassianMcpModel }):
             <AtlassianIcon size={28} />
           </div>
           <div className={styles.headerText}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className={styles.title}>Atlassian MCP Integration</h3>
               {isConfigured ? (
                 <span
@@ -42,7 +42,7 @@ export function AtlassianMcpHeaderCard({ model }: { model: AtlassianMcpModel }):
         </div>
 
         {isConfigured && (
-          <div className="flex items-center gap-2">
+          <div className={styles.headerActions}>
             <button
               onClick={handleToggleEnabled}
               className={`${styles.buttonSecondary} ${

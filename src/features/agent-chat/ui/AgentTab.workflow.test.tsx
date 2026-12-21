@@ -387,10 +387,10 @@ describe("Agent chat workflows", () => {
   it("keeps the skill on Build while a workflow is followed, whatever skill was picked", async () => {
     useWorkspaceStore.getState().setActiveSkill(BUILT_IN_SKILL_IDS.PLAN);
     await flush();
-    expect(container.textContent).not.toContain("tools set per step");
+    expect(container.textContent).not.toContain("Tools set per step");
 
     await choose(FLOW_PATH);
-    expect(container.textContent).toContain("tools set per step");
+    expect(container.textContent).toContain("Tools set per step");
     await send("add password reset");
     expect(run.mock.calls[0][1].skill.name).toBe("build");
     // The lock is not a change of the user's own choice.
@@ -404,7 +404,7 @@ describe("Agent chat workflows", () => {
     await send("explain this");
     expect(run.mock.calls[0][1].skill.name).toBe("plan");
     expect(run.mock.calls[0][1].workflow).toBeUndefined();
-    expect(container.textContent).not.toContain("tools set per step");
+    expect(container.textContent).not.toContain("Tools set per step");
   });
 
   it("gives a stage the last result in the chat as context, so a long job can be steered between stages", async () => {

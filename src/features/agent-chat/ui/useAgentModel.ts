@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { resolveSkill, DEFAULT_SKILL_ID } from "../../skills";
+import { groupSkills, resolveSkill, DEFAULT_SKILL_ID } from "../../skills";
 import { useSelectableModels } from "../../providers/ui";
 import { AUTO_MODEL_ID, defaultForChats, findOpenRouterJevProvider, isAutoSelectionAvailable, resolveChatModel } from "../../providers";
 import { useWorkspaceStore } from "../../../store";
@@ -43,7 +43,7 @@ export function useAgentModel(chatId: string, setChatModel: (model: string) => v
 
   const options = autoOffered() ? [{ id: AUTO_MODEL_ID, name: "AUTO — Intelligent model selection" }, ...baseModelOptions] : baseModelOptions;
   const placeholder = baseModelOptions.length === 0 && unauthenticatedProviders.length > 0
-    ? `Sign in to ${unauthenticatedProviders.map((p) => p.name).join(", ")} to see more models`
+    ? `No models: sign in to ${unauthenticatedProviders.map((p) => p.name).join(" or ")}`
     : "Select model";
 
   return { selectedModel, selectModel, modelFor, options, placeholder, autoAvailable, intelligentModelSelectionSettings: settings };
@@ -70,8 +70,8 @@ export function useSkillChoice() {
     setActiveSkill(id);
   };
   const hasSelectedSkill = selectedSkillId !== null && skills.some((skill) => skill.id === selectedSkillId);
-  const options = skills.filter((s) => !s.isInternal).map((s) => ({ id: s.id, name: s.name }));
-  return { selectedSkillId, selectSkill, hasSelectedSkill, options };
+  const groups = groupSkills(skills).map((group) => ({ label: group.label, options: group.skills.map((s) => ({ id: s.id, name: s.name })) }));
+  return { selectedSkillId, selectSkill, hasSelectedSkill, groups };
 }
 
 /** Auto mode (harness/autoMode.ts): nothing waits for the user. One switch for the whole app; a

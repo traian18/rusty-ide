@@ -54,6 +54,38 @@
   background: var(--color-surface-panel);
 }
 
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.group + .group {
+  margin-top: var(--space-3);
+}
+
+.groupHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0 var(--space-3);
+}
+
+.groupTitle {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-ui-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.groupDescription {
+  margin: 0;
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-ui-xs);
+}
+
 .list {
   display: grid;
   gap: var(--space-1);

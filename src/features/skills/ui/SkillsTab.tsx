@@ -1,5 +1,5 @@
 import React from "react";
-import { Cpu } from "lucide-react";
+import { Wand2 } from "lucide-react";
 import { SkillsList } from "./SkillsList";
 import { SkillEditor } from "./SkillEditor";
 import { SavedToast } from "./SavedToast";
@@ -13,9 +13,9 @@ export const SkillsTab: React.FC = () => {
 
   return (
     <PageShell
-      icon={<Cpu size={18} />}
+      icon={<Wand2 size={18} />}
       title="Skills"
-      description="Design AI agent behaviors and generate skill specs with a model."
+      description="A skill sets how the agent in a chat works: its instructions, tools and MCP access. Multi-step workflows and their step profiles live in Behaviors."
     >
       <div className={styles.layout}>
         <SkillsList model={model} />

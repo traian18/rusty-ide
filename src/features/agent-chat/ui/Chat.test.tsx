@@ -558,16 +558,16 @@ describe("Chat message groups", () => {
       { id: "busy", role: "console", content: "", timestamp: "", activityEntries: [{ content: "ran tests", kind: "tool" }] },
     ];
     const first = await mountChat(<Chat messages={[messages[0]]} />);
-    expect(first.container.textContent).toContain("Ready to receive commands");
+    expect(first.container.textContent).toContain("No messages yet");
     await first.unmount();
 
     const second = await mountChat(<Chat messages={messages} />);
-    expect(second.container.textContent).not.toContain("Ready to receive commands");
+    expect(second.container.textContent).not.toContain("No messages yet");
     expect(second.container.textContent).toContain("ran tests");
     await second.unmount();
 
     const streaming = await mountChat(<Chat messages={[messages[0]]} isStreaming streamingMessageId="empty" streamingLabel="Thinking hard" />);
-    expect(streaming.container.textContent).not.toContain("Ready to receive commands");
+    expect(streaming.container.textContent).not.toContain("No messages yet");
     expect(streaming.container.textContent).toContain("Thinking hard");
     await streaming.unmount();
   });

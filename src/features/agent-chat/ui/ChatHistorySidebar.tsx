@@ -74,7 +74,7 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
   chats, activeChatPath, loading, onRefresh, onNewChat, onHide, onLoad, onDelete, statusOf,
 }) => (
   <div className="w-64 flex-shrink-0 border-r border-[var(--border-color)] bg-[var(--bg-sidebar)]/40 flex flex-col h-full overflow-hidden">
-    <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border-color)] flex-shrink-0">
+    <div className="flex h-11 items-center justify-between px-3 border-b border-[var(--border-color)] flex-shrink-0">
       <div className="flex items-center space-x-1.5 text-[var(--text-muted)]">
         <History size={13} />
         <span className="text-[10px] font-mono uppercase tracking-wider font-bold">Chats</span>
@@ -96,7 +96,7 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
     <div className="flex-1 overflow-y-auto py-1">
       {chats.length === 0 ? (
         <div className="px-3 py-6 text-center text-[10px] font-mono text-[var(--text-muted)] leading-relaxed">
-          {loading ? "Loading..." : "No saved chats yet.\nStart a conversation to see it here."}
+          {loading ? "Loading…" : "No saved chats yet. Start a conversation and it shows up here."}
         </div>
       ) : (
         chats.map((chat) => (

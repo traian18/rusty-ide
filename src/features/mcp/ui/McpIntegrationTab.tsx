@@ -52,9 +52,9 @@ export const McpIntegrationTab: React.FC = () => {
             <WorkspaceMcpScope rootPath={rootPath} />
             <div className={styles.layout}>
               <nav className={styles.nav} aria-label="MCP integrations">
-                <NavItem active={activeTab === "github"} onClick={() => setActiveTab("github")} icon={<GitHubIcon size={15} />} label="GitHub" status={presetStatus(hasGithub, isGithubEnabled)} />
-                <NavItem active={activeTab === "atlassian"} onClick={() => setActiveTab("atlassian")} icon={<AtlassianIcon size={15} />} label="Atlassian (Jira & Confluence)" status={presetStatus(hasAtlassian, isAtlassianEnabled)} />
-                <NavItem active={activeTab === "generic"} onClick={() => setActiveTab("generic")} icon={<Plug size={15} />} label="Generic / Custom Servers" status={{ kind: "count", count: servers.length }} />
+                <NavItem active={activeTab === "github"} onClick={() => setActiveTab("github")} icon={<GitHubIcon size={15} />} label="GitHub" hint="Repositories, issues, pull requests" status={presetStatus(hasGithub, isGithubEnabled)} />
+                <NavItem active={activeTab === "atlassian"} onClick={() => setActiveTab("atlassian")} icon={<AtlassianIcon size={15} />} label="Atlassian" hint="Jira and Confluence" status={presetStatus(hasAtlassian, isAtlassianEnabled)} />
+                <NavItem active={activeTab === "generic"} onClick={() => setActiveTab("generic")} icon={<Plug size={15} />} label="Custom servers" hint="Any stdio or HTTP server" status={{ kind: "count", count: servers.length }} />
               </nav>
               <div className={styles.panelArea}>
                 {activeTab === "github" && <GitHubMcpTab />}
@@ -80,11 +80,12 @@ export const McpIntegrationTab: React.FC = () => {
 
 type NavStatus = { kind: "setup" | "connected" | "disabled" } | { kind: "count"; count: number };
 
-function NavItem({ active, onClick, icon, label, status }: {
+function NavItem({ active, onClick, icon, label, hint, status }: {
   active: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
+  hint: string;
   status: NavStatus;
 }) {
   return (
@@ -93,10 +94,13 @@ function NavItem({ active, onClick, icon, label, status }: {
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       className={`${styles.navItem} ${active ? styles.navItemActive : ""}`}
-      title={label}
+      title={`${label}: ${hint}`}
     >
       {icon}
-      <span className={styles.navLabel}>{label}</span>
+      <span className={styles.navText}>
+        <span className={styles.navLabel}>{label}</span>
+        <span className={styles.navHint}>{hint}</span>
+      </span>
       <NavStatusMark status={status} />
     </button>
   );

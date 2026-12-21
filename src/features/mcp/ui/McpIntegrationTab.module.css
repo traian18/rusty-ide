@@ -7,7 +7,7 @@
 
 .layout {
   display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-columns: 14rem minmax(0, 1fr);
   align-items: start;
   gap: var(--space-5);
 }
@@ -16,6 +16,9 @@
   position: sticky;
   top: 0;
   display: grid;
+  /* One column no wider than the track: a long label truncates instead of spilling under the panel. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   gap: var(--space-1);
 }
 
@@ -56,12 +59,30 @@
   font-weight: 700;
 }
 
-.navLabel {
+.navText {
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
   min-width: 0;
+}
+
+.navLabel,
+.navHint {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.navHint {
+  color: var(--color-fg-muted);
+  font-size: var(--font-size-ui-xs);
+  font-weight: 400;
+}
+
+.navItemActive .navHint {
+  color: inherit;
+  opacity: 0.75;
 }
 
 .navStatus {
@@ -133,7 +154,12 @@
 
   .nav {
     position: static;
+    grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .navHint {
+    display: none;
   }
 }

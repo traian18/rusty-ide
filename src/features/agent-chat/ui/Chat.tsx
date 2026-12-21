@@ -98,8 +98,8 @@ export const Chat = memo(function Chat({ messages, isStreaming = false, streamin
       <div ref={viewport.contentRef} className={`${styles.scrollContent} space-y-2`}>
       {visibleMessages.length === 0 ? (
         <div className={`${styles.empty} h-full flex flex-col items-center justify-center text-center select-none py-12`}>
-          <Terminal size={32} className="text-[var(--accent-color)]/30 mb-3 animate-pulse" />
-          <p>Agent interface initialized. Ready to receive commands.</p>
+          <Terminal size={28} className="text-[var(--accent-color)]/40 mb-3" />
+          <p>No messages yet. Describe what you want done, and the agent starts on it.</p>
         </div>
       ) : turnLayout ? (
         renderTurnItems(turnItems, liveTurnIndex, { label: streamingLabel, revealMessageId, context, live })

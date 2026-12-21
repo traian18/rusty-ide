@@ -1,5 +1,5 @@
 import React from "react";
-import { PanelLeft, CheckCircle2, Search, X } from "lucide-react";
+import { Bot, PanelLeft, CheckCircle2, ChevronDown, ChevronUp, Search, Wand2, X } from "lucide-react";
 import { BUILT_IN_SKILL_IDS, DEFAULT_SKILL_ID } from "../../skills";
 import { CustomSelect } from "../../../lib/ui/CustomSelect";
 import { TokenBadge, type TokenUsageLike } from "../../../lib/ui/TokenBadge/TokenBadge";
@@ -25,24 +25,33 @@ interface AgentTabHeaderProps {
   hasActiveSubagents: boolean;
 }
 
+/** The header's pickers: one compact size, so they sit on the header's line with the counters. */
+const pickerButton =
+  "flex w-full items-center gap-1.5 text-left rounded-md border border-[var(--color-border-default)] bg-[var(--color-surface-input)] px-2 py-1 text-[length:var(--font-size-ui-sm)] text-[var(--color-fg-default)] hover:border-[var(--color-border-focus)] focus-visible:outline-2 focus-visible:outline-[var(--color-focus-ring)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-[var(--color-border-default)]";
+const pickerIcon = "flex-shrink-0 text-[var(--text-muted)]";
+const headerButton =
+  "inline-flex items-center justify-center w-6 h-6 rounded-md border-none bg-transparent text-[var(--text-muted)] hover:text-[var(--text-light)] hover:bg-[var(--accent-bg)] disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer";
+
 /** Workflow steps get their tools from their own profiles, so a followed
  * workflow keeps the skill on Build (the full tool set) and the picker inert. */
 function SkillPicker({ skill, locked }: { skill: AgentTabHeaderProps["skill"]; locked: boolean }) {
   return (
     <div
-      className="flex items-center space-x-2"
+      className="flex items-center gap-2 min-w-0"
       title={locked ? "While a workflow is followed, each step's profile decides its tools, so the skill stays on Build." : undefined}
     >
       <CustomSelect
         value={locked ? BUILT_IN_SKILL_IDS.BUILD : skill.selectedSkillId || DEFAULT_SKILL_ID}
         onChange={skill.selectSkill}
-        options={skill.options}
+        groups={skill.groups}
         placeholder="Select skill"
-        className="w-48"
+        className="w-44 min-w-0"
+        buttonClassName={pickerButton}
+        icon={<Wand2 size={12} className={pickerIcon} aria-hidden="true" />}
         disabled={locked}
       />
       {locked ? (
-        <span className="text-[10px] font-mono text-[var(--text-muted)] whitespace-nowrap">tools set per step</span>
+        <span className="text-[length:var(--font-size-ui-xs)] text-[var(--text-muted)] whitespace-nowrap">Tools set per step</span>
       ) : null}
     </div>
   );
@@ -51,9 +60,12 @@ function SkillPicker({ skill, locked }: { skill: AgentTabHeaderProps["skill"]; l
 function ModifiedFileCount({ count }: { count: number }) {
   if (count === 0) return null;
   return (
-    <span className="flex items-center space-x-1.5 px-2.5 py-1 bg-[var(--color-status-success-bg)] border border-[var(--color-status-success-border)] rounded-lg text-[10px] font-mono text-[var(--color-status-success)]">
-      <CheckCircle2 size={11} />
-      <span title={`${count} file${count !== 1 ? "s" : ""} modified`}>{count}</span>
+    <span
+      className="flex items-center gap-1 px-2 py-0.5 bg-[var(--color-status-success-bg)] border border-[var(--color-status-success-border)] rounded-md text-[length:var(--font-size-ui-xs)] font-mono tabular-nums text-[var(--color-status-success)]"
+      title={`${count} file${count !== 1 ? "s" : ""} changed in this chat`}
+    >
+      <CheckCircle2 size={11} aria-hidden="true" />
+      <span>{count} changed</span>
     </span>
   );
 }
@@ -61,8 +73,8 @@ function ModifiedFileCount({ count }: { count: number }) {
 function ChatSearchControls({ search }: { search: ChatSearch }) {
   if (!search.searchOpen) {
     return (
-      <button type="button" id="agent-chat-search-open" aria-label="Search chat" title="Search chat" onClick={search.openSearch}>
-        <Search size={12} />
+      <button type="button" id="agent-chat-search-open" aria-label="Search chat" title="Search chat" onClick={search.openSearch} className={headerButton}>
+        <Search size={13} />
       </button>
     );
   }
@@ -80,16 +92,22 @@ function ChatSearchControls({ search }: { search: ChatSearch }) {
           if (event.key === "Escape") search.closeSearch();
         }}
         placeholder="Search chat"
-        className="w-40 rounded border border-[var(--color-border-subtle)] bg-[var(--color-surface-app)] px-2 py-1 text-xs text-[var(--color-fg-default)]"
+        className="w-40 rounded-md border border-[var(--color-border-default)] bg-[var(--color-surface-input)] px-2 py-1 text-[length:var(--font-size-ui-sm)] font-sans text-[var(--color-fg-default)] focus:border-[var(--color-border-focus)] focus:outline-none"
       />
-      <button type="button" id="agent-chat-search-previous" aria-label="Previous chat match" title="Previous chat match" disabled={noMatches} onClick={() => search.stepMatch(-1)}>Prev</button>
-      <button type="button" id="agent-chat-search-next" aria-label="Next chat match" title="Next chat match" disabled={noMatches} onClick={() => search.stepMatch(1)}>Next</button>
-      <span id="agent-chat-search-status" aria-live="polite">
+      <span id="agent-chat-search-status" aria-live="polite" className="min-w-[4.5rem] text-right tabular-nums">
         {count} {count === 1 ? "match" : "matches"}
       </span>
-      <button type="button" id="agent-chat-search-close" aria-label="Close chat search" title="Close search" onClick={search.closeSearch}>
-        <X size={12} />
-      </button>
+      <span className="flex items-center">
+        <button type="button" id="agent-chat-search-previous" aria-label="Previous chat match" title="Previous match" disabled={noMatches} onClick={() => search.stepMatch(-1)} className={headerButton}>
+          <ChevronUp size={13} />
+        </button>
+        <button type="button" id="agent-chat-search-next" aria-label="Next chat match" title="Next match" disabled={noMatches} onClick={() => search.stepMatch(1)} className={headerButton}>
+          <ChevronDown size={13} />
+        </button>
+        <button type="button" id="agent-chat-search-close" aria-label="Close chat search" title="Close search" onClick={search.closeSearch} className={headerButton}>
+          <X size={13} />
+        </button>
+      </span>
     </>
   );
 }
@@ -104,27 +122,36 @@ function runStatus({ isStreaming, hasActiveSubagents }: Pick<AgentTabHeaderProps
 export const AgentTabHeader: React.FC<AgentTabHeaderProps> = (props) => {
   const { model, search, runUsage, isStreaming, isAgentBusy } = props;
   return (
-    <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--border-color)] bg-[var(--bg-sidebar)]/50 flex-shrink-0">
-      <div className="flex items-center space-x-3">
+    <div className="flex h-11 items-center justify-between gap-3 px-3 border-b border-[var(--border-color)] bg-[var(--bg-sidebar)]/50 flex-shrink-0">
+      <div className="flex items-center gap-2 min-w-0">
         {props.historyHidden && (
-          <button
-            onClick={props.onShowHistory}
-            className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-light)] hover:bg-[var(--accent-bg)] transition-colors cursor-pointer border-none bg-transparent"
-            title="Show chat history"
-          >
-            <PanelLeft size={16} />
+          <button type="button" onClick={props.onShowHistory} className={headerButton} aria-label="Show chat history" title="Show chat history">
+            <PanelLeft size={14} />
           </button>
         )}
-        <CustomSelect value={model.selectedModel} onChange={model.selectModel} options={model.options} placeholder={model.placeholder} className="w-64" />
+        <CustomSelect
+          value={model.selectedModel}
+          onChange={model.selectModel}
+          options={model.options}
+          placeholder={model.placeholder}
+          className="w-56 min-w-0"
+          buttonClassName={pickerButton}
+          icon={<Bot size={12} className={pickerIcon} aria-hidden="true" />}
+        />
         <SkillPicker skill={props.skill} locked={props.skillLocked} />
         <ModifiedFileCount count={props.modifiedFileCount} />
       </div>
-      <div className="flex items-center space-x-2 text-[var(--text-muted)] font-mono text-[10px]">
+      <div className="flex items-center gap-2 flex-shrink-0 text-[var(--text-muted)] font-mono text-[length:var(--font-size-ui-xs)]">
         <ChatSearchControls search={search} />
         {runUsage && <TokenBadge usage={runUsage} live={isStreaming} />}
         <ContextMeter estimate={props.contextEstimate} />
-        {isAgentBusy && <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-color)] animate-ping" />}
-        <span>{runStatus(props)}</span>
+        <span className="flex items-center gap-1.5">
+          <span
+            aria-hidden="true"
+            className={`w-1.5 h-1.5 rounded-full ${isAgentBusy ? "bg-[var(--accent-color)] animate-pulse" : "bg-[var(--color-status-success)] opacity-70"}`}
+          />
+          <span>{runStatus(props)}</span>
+        </span>
       </div>
     </div>
   );

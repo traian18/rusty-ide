@@ -30,7 +30,7 @@ function ChatPill({ chatId, active, closable, onSelect, onClose }: {
       data-status={status}
       title={`${title} · ${STATUS_LABEL[status]}`}
       onClick={() => onSelect(chatId)}
-      className={`group flex items-center gap-1.5 max-w-[220px] pl-2.5 pr-1 py-1 rounded-md cursor-pointer border text-[10px] font-mono flex-shrink-0 transition-colors ${
+      className={`group flex items-center gap-1.5 max-w-[220px] pl-2.5 ${closable ? "pr-1" : "pr-2.5"} py-1 rounded-md cursor-pointer border text-[10px] font-mono flex-shrink-0 transition-colors ${
         active
           ? "border-[var(--accent-color)] bg-[var(--accent-bg)]/30 text-[var(--text-light)]"
           : "border-transparent text-[var(--text-muted)] hover:bg-[var(--bg-app)]/60 hover:border-[var(--border-color)]"

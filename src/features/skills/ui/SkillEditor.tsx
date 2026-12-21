@@ -1,5 +1,6 @@
 import React from "react";
-import { Check, Plus, Save, Wand2, Plug } from "lucide-react";
+import { Check, Plus, Save, Wand2 } from "lucide-react";
+import { ServerIcon } from "../../mcp/ui";
 import { SKILL_TOOLS } from "../service/skillTools";
 import { CustomSelect } from "../../../lib/ui/CustomSelect";
 import { Button } from "../../../lib/ui";
@@ -99,7 +100,7 @@ export function SkillEditor({ model }: { model: SkillsTabModel }): React.ReactEl
                             className={`${styles.chip} ${selected ? styles.toggleOn : ""}`}
                             title={srv.transport.url || srv.transport.command || name}
                           >
-                            <Plug size={13} aria-hidden="true" />
+                            <ServerIcon server={srv} />
                             <span>{srv.displayName || name}</span>
                             {!srv.enabled && <span className={styles.chipOff}>off</span>}
                           </button>

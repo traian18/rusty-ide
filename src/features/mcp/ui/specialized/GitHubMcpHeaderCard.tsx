@@ -16,7 +16,7 @@ export function GitHubMcpHeaderCard({ model }: { model: GitHubMcpModel }): React
             <GitHubIcon size={28} />
           </div>
           <div className={styles.headerText}>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className={styles.title}>GitHub MCP Integration</h3>
               {isConfigured ? (
                 <span
@@ -42,7 +42,7 @@ export function GitHubMcpHeaderCard({ model }: { model: GitHubMcpModel }): React
         </div>
 
         {isConfigured && (
-          <div className="flex items-center gap-2">
+          <div className={styles.headerActions}>
             <button
               onClick={handleToggleEnabled}
               className={`${styles.buttonSecondary} ${

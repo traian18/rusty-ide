@@ -131,17 +131,17 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
 
       {/* 4. Controls Footer Row */}
       <div className="flex items-center justify-between px-2.5 py-1.5 bg-[var(--color-surface-sunken)] border-t border-[var(--color-border-subtle)] text-[length:var(--font-size-chat-xs)] font-mono text-[var(--color-fg-muted)] select-none rounded-b">
-        <div className="flex items-center space-x-1.5">
+        <div className="flex items-center gap-1.5">
           {/* Upload File Button */}
           <button
             type="button"
             onClick={handleAddAttachment}
             disabled={disabled}
-            className="flex items-center space-x-1 px-2 py-0.5 rounded bg-[var(--color-surface-app)] border border-[var(--color-border-subtle)] hover:text-[var(--text-light)] hover:border-[var(--color-border-focus)] transition-all cursor-pointer text-[length:var(--font-size-chat-xs)] text-[var(--text-normal)]"
+            className="flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--color-surface-app)] border border-[var(--color-border-subtle)] hover:text-[var(--text-light)] hover:border-[var(--color-border-focus)] transition-colors cursor-pointer text-[length:var(--font-size-chat-xs)] text-[var(--text-normal)]"
             title="Attach file to prompt context (any file on disk)"
           >
             <Paperclip size={11} className="text-[var(--accent-color)]" />
-            <span>Add Context</span>
+            <span>File</span>
           </button>
 
           {/* Upload Folder Button */}
@@ -149,21 +149,18 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
             type="button"
             onClick={handleAddFolderAttachment}
             disabled={disabled}
-            className="flex items-center space-x-1 px-1.5 py-0.5 rounded bg-[var(--color-surface-app)] border border-[var(--color-border-subtle)] hover:text-[var(--text-light)] hover:border-[var(--color-border-focus)] transition-all cursor-pointer text-[length:var(--font-size-chat-xs)] text-[var(--text-muted)] hover:text-[var(--text-normal)]"
+            className="flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--color-surface-app)] border border-[var(--color-border-subtle)] hover:text-[var(--text-light)] hover:border-[var(--color-border-focus)] transition-colors cursor-pointer text-[length:var(--font-size-chat-xs)] text-[var(--text-normal)]"
             title="Attach folder to prompt context (any folder on disk)"
           >
             <Folder size={11} className="text-[var(--color-status-success)]" />
-            <span className="hidden sm:inline">Folder</span>
+            <span>Folder</span>
           </button>
 
-          <span className="text-[length:var(--font-size-chat-xs)] text-[var(--text-muted)]/60 font-light hidden xs:inline">
-            Use @ for workspace files, or Add Context for any file
-          </span>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <span className="text-[length:var(--font-size-chat-xs)] text-[var(--text-muted)]/60 hidden md:inline">
-            Enter to submit, Shift+Enter for new line
+        <div className="flex items-center gap-2">
+          <span className="text-[length:var(--font-size-chat-xs)] text-[var(--text-muted)] hidden md:inline">
+            Enter to send · Shift+Enter for a new line
           </span>
 
           {/* Send or Stop Button */}
@@ -218,7 +215,7 @@ export const ChatInput: React.FC<ChatInputProps> = (props) => {
               className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-[var(--accent-color)] disabled:opacity-40 disabled:hover:bg-[var(--accent-color)] text-[var(--color-primary-foreground)] hover:bg-[var(--accent-color)]/80 font-semibold transition-all cursor-pointer shadow-sm text-[length:var(--font-size-chat-xs)]"
             >
               <Send size={9} />
-              <span>PROMPT</span>
+              <span>SEND</span>
             </button>
           )}
         </div>
