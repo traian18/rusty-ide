@@ -52,7 +52,7 @@ const PROGRESS_LINES = 40;
 export const JOB_OUTPUT_TOOL: HostToolSpec = {
   name: "job_output",
   description:
-    "Read a background job started by run_check or run_command with background: true. Returns its result when it has finished; otherwise what it printed so far and how long it has run. Give wait_seconds to wait for it to finish (up to 1800) when you have nothing else to do meanwhile. Without an id, lists the jobs of this step. Also reads the full output of a run_command result that was condensed: give the out- id it named, and pattern (a regular expression, returns matching lines with their numbers) or start_line/end_line to read only part of it.",
+    "Read a background job started by run_check or run_command with background: true. Returns its result when it has finished; otherwise what it printed so far and how long it has run. Give wait_seconds to wait for it to finish (up to 1800) when you have nothing else to do meanwhile; for something outside this session (a CI run, a deploy) use agent_wait instead. Without an id, lists the jobs of this step. Also reads the full output of a run_command result that was condensed: give the out- id it named, and pattern (a regular expression, returns matching lines with their numbers) or start_line/end_line to read only part of it.",
   input_schema: {
     type: "object",
     properties: {
@@ -70,8 +70,17 @@ const asText = (value: unknown) => (typeof value === "string" ? value : value ==
 const firstLine = (text: string) => text.split("\n").find((line) => line.trim()) ?? "";
 const tail = (text: string, lines: number) => text.split("\n").slice(-lines).join("\n").trimEnd();
 
+/** What a finish listener hears of a job: which one, and its first result line. */
+export interface FinishedJob {
+  id: string;
+  label: string;
+  ok: boolean;
+  verdict: string;
+}
+
 export class CommandJobs {
   private readonly jobs = new Map<string, Job>();
+  private readonly finishListeners = new Set<(job: FinishedJob) => void>();
   private next = 1;
   /** The run's condensed command outputs: run_command condenses into it, job_output reads the full text back. */
   readonly outputs: CommandOutputCondenser = createCommandOutputCondenser();
@@ -94,6 +103,8 @@ export class CommandJobs {
         job.result = result;
         job.finishedAt = Date.now();
         job.execution = undefined;
+        const verdict = firstLine(asText(result.ok ? result.output : result.error));
+        for (const listener of this.finishListeners) listener({ id, label, ok: result.ok, verdict });
         return result;
       });
     this.jobs.set(id, job);
@@ -131,6 +142,18 @@ export class CommandJobs {
       }
       return { ok: true, output: await this.progress(job) };
     };
+  }
+
+  /** Tells `listener` of every job that finishes from now on; the returned function stops it. */
+  onFinish(listener: (job: FinishedJob) => void): () => void {
+    this.finishListeners.add(listener);
+    return () => this.finishListeners.delete(listener);
+  }
+
+  /** Marks job `id` as told: the model heard of its finish another way (a wait it ended). */
+  announce(id: string): void {
+    const job = this.jobs.get(id);
+    if (job?.result) job.announced = true;
   }
 
   /** Lines for jobs that finished since the model last heard of them, marked as told. */

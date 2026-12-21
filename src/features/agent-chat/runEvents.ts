@@ -8,6 +8,7 @@ import { scheduleResponseFlush, type AgentTurn } from "./ui/turn";
 import { applyRequestObservation, lifecycleLine } from "./contextVisibility";
 import { supervisorMessageText } from "./supervisorMessage";
 import { steerDelivered } from "./steerMessage";
+import { applyWait } from "./waits";
 import { guideMessageText, guideTitle } from "./guideMessage";
 
 /** What the tab tracks of one run while it goes. */
@@ -148,6 +149,7 @@ function onApproachGuide(turn: AgentTurn, _run: RunProgress, event: EventOf<"app
 const handlers: Handlers = {
   supervisor: onSupervisor,
   steer_delivered: (turn, _run, event) => steerDelivered(turn, event.text),
+  wait: (turn, _run, { phase, wait }) => turn.ui.setWaits((waits) => applyWait(waits, phase, wait)),
   approach_guide: onApproachGuide,
   context_observation: onContextObservation,
   command_output: (turn, _run, event) => {

@@ -1,6 +1,6 @@
 import React from "react";
 import { FolderGit2, FileText } from "lucide-react";
-import type { WorkflowAnswer, WorkflowQuestion } from "../../../harness/contract";
+import type { AgentWait, WorkflowAnswer, WorkflowQuestion } from "../../../harness/contract";
 import { AgentQuestion, ChatInput } from "./ChatInput";
 import { AgentWorkflowBar, type WorkflowChoice } from "../../workflows/ui";
 import type { JsonObject } from "../../workflows";
@@ -8,6 +8,7 @@ import { WorkflowApprovalCard } from "../../workflows/ui";
 import type { useWorkflowRunStore } from "../../workflows";
 import type { UsageLimitContinue } from "../usageLimit";
 import type { AttachedFile } from "../sendMessage";
+import { WaitingBanner } from "./WaitingBanner";
 
 /** The files the chat changed, each opening on click. */
 export function ModifiedFilesBar({ files, onOpen }: { files: string[]; onOpen: (path: string) => void }) {
@@ -49,6 +50,9 @@ interface AgentComposerProps {
   onStartOver: () => void;
   /** The last run stopped at the model provider's usage limit: it can go on once that resets. */
   usageLimit?: UsageLimitContinue;
+  /** The agent's waits in progress (`agent_wait`), each with a "Check now". */
+  waits: AgentWait[];
+  onCheckNow: (callId: string) => void;
   workflowQuestion: WorkflowQuestion | undefined;
   onWorkflowAnswer: (answer: WorkflowAnswer) => void;
   message: string;
@@ -97,6 +101,7 @@ export const AgentComposer: React.FC<AgentComposerProps> = (props) => (
       onSelect={props.onSelectWorkflow}
     />
     {props.usageLimit && <UsageLimitBanner limit={props.usageLimit} />}
+    <WaitingBanner waits={props.waits} onCheckNow={props.onCheckNow} />
     {props.resumable && (
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)] py-2">
         <span>Your next message resumes the workflow with the findings above. Completed steps are retained.</span>

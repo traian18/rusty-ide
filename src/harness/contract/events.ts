@@ -64,8 +64,25 @@ export type ContextObservation =
       startMissing?: boolean;
     };
 
+/** An `agent_wait` call in progress: the agent waits for something outside the run (a CI build). */
+export interface AgentWait {
+  /** The tool call; "Check now" wakes the wait by it. */
+  callId: string;
+  /** What the agent waits for, in its words. */
+  reason: string;
+  /** When it started (ms since the epoch). */
+  startedAt: number;
+  /** The longest it lasts. */
+  limitMs: number;
+  /** With a check: the command run every `intervalMs` until its condition holds. */
+  command?: string;
+  intervalMs?: number;
+}
+
 export type CommonEvent =
   | { kind: "workflow_checkpoint"; state: unknown }
+  /** An agent started or ended an `agent_wait`. Transient: never saved with the chat. */
+  | { kind: "wait"; phase: "started" | "ended"; wait: AgentWait }
   /** Core's estimate of a request's input budget, or a compaction operation's start or finish.
    * Transient: never saved with the chat. */
   | { kind: "context_observation"; observation: ContextObservation }

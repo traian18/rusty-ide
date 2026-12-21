@@ -36,6 +36,7 @@ export function stopTurn(turn: AgentTurn) {
   ui.setIsStreaming(false);
   ui.setStreamingLabel(DEFAULT_STREAMING_LABEL);
   ui.setAgentQuestions([]);
+  ui.setWaits([]);
   turn.chat.clearWorkflowQuestions();
   releasePendingQuestions(state);
   returnAllSteers(turn);

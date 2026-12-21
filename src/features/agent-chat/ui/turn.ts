@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { ContextCompactionRunConfig } from "../../../harness/core/decideToolConfig";
 import type { FailedWorkflowCheckpoint } from "../../../harness/core/workflowRun";
 import type { Todo } from "../../../harness/core/definitions/todoTool";
-import type { RunHandle, WorkflowAnswer, WorkflowQuestion } from "../../../harness/contract";
+import type { AgentWait, RunHandle, WorkflowAnswer, WorkflowQuestion } from "../../../harness/contract";
 import { notify } from "../../notifications";
 import { AgentChatResponseStream } from "../service/agentChatResponseStream";
 import { AgentChatSaveQueue } from "../service/agentChatPersistence";
@@ -139,6 +139,7 @@ export interface TurnUi {
   setWorkflowRunning: (running: boolean) => void;
   setPlan: (todos: Todo[]) => void;
   setStepPlans: Dispatch<SetStateAction<StepPlan[]>>;
+  setWaits: Dispatch<SetStateAction<AgentWait[]>>;
   setMessage: (message: string) => void;
   setContinueAt: (at: string | undefined) => void;
   setContextEstimate: (estimate: ContextEstimate | null) => void;
@@ -230,6 +231,7 @@ export function endTurn(turn: AgentTurn) {
   turn.ui.setIsStreaming(false);
   turn.ui.setStreamingLabel(DEFAULT_STREAMING_LABEL);
   turn.ui.setAgentQuestions([]);
+  turn.ui.setWaits([]);
   turn.chat.clearWorkflowQuestions();
   turn.state.questionResolvers.clear();
 }

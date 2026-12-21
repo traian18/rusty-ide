@@ -16,6 +16,12 @@ describe("workingMethod", () => {
     expect(text).toContain("'update_todos'");
   });
 
+  it("tells a model with agent_wait to wait for outside work instead of ending its turn", () => {
+    expect(workingMethod([...FULL, "agent_wait"])).toContain("Waiting for something outside the conversation");
+    expect(workingMethod(FULL)).not.toContain("Waiting for something outside");
+    expect(workingMethod(["read_file", "agent_wait"], { planOnly: true })).not.toContain("Waiting for something outside");
+  });
+
   it("makes the repository tools standard practice when they are granted", () => {
     const tools = [...FULL, "repo_context", "repo_overview", "repo_risk", "repo_health", "repo_symbol", "repo_wiki"];
     const text = workingMethod(tools);

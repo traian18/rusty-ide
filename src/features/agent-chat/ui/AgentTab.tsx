@@ -18,6 +18,7 @@ import { answerAgentQuestion, answerWorkflowQuestion, closeChat, deleteChat, loa
 import { useAgentTab, type AgentTabModel } from "./useAgentTab";
 import { usePendingSpecRun } from "./usePendingSpecRun";
 import { cancelContinue, CONTINUE_MESSAGE, scheduleContinue, usageLimitOffer } from "../usageLimit";
+import { agentChatClient } from "../client";
 
 interface AgentTabProps {
   tab: TabOfType<"agent">;
@@ -131,6 +132,8 @@ function Composer({ agent }: { agent: AgentTabModel }) {
       resumable={Boolean(session.workflowCheckpoint) && !run.isAgentBusy && session.chatWorkflow !== AUTO_FLOW}
       onStartOver={startOver}
       usageLimit={run.isAgentBusy ? undefined : usageLimit}
+      waits={run.waits}
+      onCheckNow={(callId) => void agentChatClient.wakeWait(callId).catch(() => undefined)}
       workflowQuestion={run.workflowQuestions[0]}
       onWorkflowAnswer={(answer) => answerWorkflowQuestion(turn(), run.workflowQuestions, answer)}
       message={run.message}

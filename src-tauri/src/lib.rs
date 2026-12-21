@@ -1437,6 +1437,8 @@ pub fn run() {
             #[cfg(feature = "core-harness")]
             harness::commands::harness_hello,
             #[cfg(feature = "core-harness")]
+            harness::wait_commands::harness_wake_wait,
+            #[cfg(feature = "core-harness")]
             repository::commands::repository_open,
             #[cfg(feature = "core-harness")]
             repository::commands::repository_refresh,

@@ -36,6 +36,7 @@ const ENGINE = `## Engine facts you design with
 - Approach guides: an agent step's config.approaches names guides (how to go about a kind of problem: debugging a failing check, refactoring a long method, …) that its agent receives with its instructions, outside the run's guide budget. Use only ids that workflow_catalog lists under approach_guides; never invent one, since an unknown id is dropped with a warning. Name at most two per step, where the step does the work a guide covers, and do not repeat the guide's steps in the instructions. A step that names none may still receive the one guide whose task phrases its instructions mention (\"add tests\", \"too slow\"); naming guides turns that off for the step.
 - Subflow steps: {"target": {"type": "flow", "id": "<workflow id>"}} or {"target": {"type": "step", "instructions": "...", "profile": {"id": "..."}}}; at most three levels deep, never itself.
 - policies: max_total_attempts (built-ins: 40), stall_timeout_ms (built-ins: 600000), research {"max_per_attempt": 2, "profile": {"id": "rusty-ide.builtin.research"}} so a step can ask a research helper instead of guessing; optional max_steps, max_elapsed_ms, max_model_requests, max_tool_calls, max_tokens, max_cost_usd.
+- Every agent step has agent_wait (no profile needs to list it): it waits for something outside the run (a CI or GitHub Actions run, a deploy, a review), either a fixed time or re-running a check command until a condition holds, with no model calls in between (up to 1 hour a wait, 2 hours a run). Waiting does not count towards stall_timeout_ms.
 - output_contract picks the result: {"source": {"type": "node_output", "node_id": "verify", "pointer": "/summary"}}.`;
 
 const RULES = `## Design rules (learned from real runs; follow them, and explain when you depart from one)
@@ -70,6 +71,7 @@ Least privilege, and people where it matters
 - Use read-only profiles for planning, research, review and verification; only building steps edit.
 - Anything irreversible or visible outside this machine (push, tag, publish, deploy, send, delete, migrate data) runs late, after verification, behind an approval with allow_auto_approve false, and its instructions say exactly what it may do.
 - Ask people at decisions that matter (approve a plan, before irreversible actions, manual checks), not at every step: every approval is a stop.
+- A step that must see something outside the run finish (an observer after a push or a release) waits for it with agent_wait and a check (for GitHub, program gh with until output_not_matches "queued|in_progress|waiting|pending|^$"), and reports what it found. It never reports "still in progress" as its result, and never loops on repeated commands to poll. Its profile must allow run_command for the check to run.
 - Long jobs are better as stages the user can steer between (the next run gets the previous result as context) than as one giant run.`;
 
 const STEP_TEMPLATE = `## Writing a step's instructions

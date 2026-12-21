@@ -80,6 +80,7 @@ async function postMessage(turn: AgentTurn, draft: string, attachedFiles: Attach
   startResponseStream(turn, (content) => turn.activity.report(content));
   turn.ui.setSubagents([]);
   turn.ui.setAgentQuestions([]);
+  turn.ui.setWaits([]);
   turn.chat.clearWorkflowQuestions();
   turn.state.questionResolvers.clear();
   turn.ui.setRunUsage(null);

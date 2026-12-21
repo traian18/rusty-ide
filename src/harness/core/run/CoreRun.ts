@@ -13,6 +13,7 @@ import { appliedModel } from "../appliedModels";
 import { CONTINUE_AGENT_PROMPT, IncompleteAgentRun } from "../incompleteAgentRun";
 import { withSecretShieldPolicy, type ExecutionParams, type SessionRecipe } from "../SessionRecipe";
 import { RunApproaches } from "./runApproaches";
+import { RunWaits } from "./runWaits";
 import { steerSession, stopSession } from "./sessionControl";
 import { toolDecisionObserver } from "../toolDecisionObserver";
 import { createTranscript } from "../transcript";
@@ -97,6 +98,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
   // Built on the first host_tool_call and kept for the run (see hostTools's doc comment).
   private toolHandlers: Record<string, HostToolHandler> | undefined;
   private readonly approaches = new RunApproaches(() => this.runId, () => this.input, () => this.capability);
+  private readonly waits = new RunWaits((event) => this.onEvent(event as CapabilityEvent<K>), this.context.scratch, this.context.signal);
   /** Request estimates and compaction activity, and the session's life after settling. */
   private readonly visibility = new RunContextVisibility({
     engine: () => this.engine,
@@ -317,6 +319,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
 
   private onToolCallRequested(call: ToolCall): void {
     this.workflow.researchRequested(call);
+    this.waits.requested(call);
     const workspaceRoot = typeof this.input.workspaceRoot === "string" ? this.input.workspaceRoot : "";
     const paths = changedPathsFromTool(call.name, call.arguments, workspaceRoot);
     if (paths.length > 0) this.pendingFileChanges.set(call.id, paths);
@@ -325,6 +328,7 @@ export class CoreRun<K extends CapabilityName> implements WorkflowRunAccess<K> {
 
   private onToolCallCompleted(callId: string, result: ToolResultSummary): void {
     this.workflow.researchAnswered(callId, result.has_error);
+    this.waits.completed(callId);
     this.recordFileChanges(callId, result.has_error);
     this.log(toolCompletedMessage(result));
   }

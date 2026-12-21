@@ -9,7 +9,7 @@ import { create } from "zustand";
 import type { SetStateAction } from "react";
 import type { FailedWorkflowCheckpoint } from "../../../../harness/core/workflowRun";
 import type { Todo } from "../../../../harness/core/definitions/todoTool";
-import type { WorkflowQuestion } from "../../../../harness/contract";
+import type { AgentWait, WorkflowQuestion } from "../../../../harness/contract";
 import type { StepPlan } from "../../plan/stepPlans";
 import type { SubagentActivity } from "../Chat";
 import type { AgentQuestion } from "../ChatInput";
@@ -36,6 +36,8 @@ export interface ChatView {
   plan: Todo[];
   /** A workflow run's plans, one per step session. */
   stepPlans: StepPlan[];
+  /** The run's waits in progress (`agent_wait`); never saved. */
+  waits: AgentWait[];
   /** Where the chat is saved, once it has been. */
   activeChatPath: string | null;
   modifiedFiles: string[];
@@ -73,7 +75,7 @@ interface ChatStore {
 export function emptyChatView(tabId: string, chatId: string, plan: Todo[] = []): ChatView {
   return {
     chatId, tabId, message: "", isStreaming: false, subagents: [], runUsage: null, streamingLabel: DEFAULT_STREAMING_LABEL,
-    agentQuestions: [], workflowQuestions: [], workflowRunning: false, plan, stepPlans: [],
+    agentQuestions: [], workflowQuestions: [], workflowRunning: false, plan, stepPlans: [], waits: [],
     activeChatPath: null, modifiedFiles: [], model: "", chatWorkflow: undefined, autoWorkflow: undefined, flowSwitching: false, workflowCheckpoint: undefined,
     continueAt: undefined, contextEstimate: null,
   };

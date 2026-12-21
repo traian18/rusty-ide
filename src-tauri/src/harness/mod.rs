@@ -33,6 +33,7 @@ pub(crate) mod recipe;
 pub mod repository_context;
 mod session;
 pub(crate) mod user_path;
+pub mod wait_commands;
 mod workflow;
 pub mod workflow_author;
 

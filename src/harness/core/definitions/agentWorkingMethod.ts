@@ -89,6 +89,10 @@ const DELEGATING = `Delegating:
 - Use 'agent_spawn' for a bounded, read-only investigation or review that would flood your own context (surveying many files, checking a hypothesis, reviewing a diff). Give it a precise question and the paths to look at, and ask for a short answer. Several independent investigations can run at the same time.
 - Do the work yourself when it is small, when it needs your next decision, or when it must change files. Do not hand off your understanding: read what comes back and check what matters before you rely on it.`;
 
+const WAITING = `Waiting for something outside the conversation:
+- When the next step depends on something that is still running outside your session (a CI or GitHub Actions run, a deploy, a release, someone's review), do not end your turn and do not poll it with repeated commands: call 'agent_wait'. Give it a command that tells whether it is done ('check' with 'until') whenever there is one, so the whole wait costs one call; otherwise wait a fixed number of seconds and check again yourself.
+- When the wait ends, read why: the condition held, the time ran out, the user sent a message, or a background job finished. Deal with that first, then wait again only if the thing is still running. Stop waiting and report when it fails or the wait budget is used up.`;
+
 const ASKING = `When to ask and when to decide:
 - Decide yourself when the answer is in the code, the context or the project's conventions, or when a wrong guess is cheap to undo. State the assumption you made.
 - Ask when the answer changes what you build in a way the user would care about and you cannot find it out (a product choice, a trade-off, which of two interpretations is meant), or before an action that is hard to reverse (deleting data, changing shared state, spending money, contacting others). Ask one focused question with your recommendation and the real alternatives, not a list of everything you are unsure of.
@@ -149,6 +153,7 @@ export function workingMethod(tools: string[], mode: WorkingMethodMode = {}): st
   if (practice) sections.push(practice);
   if (has(tools, "spec_context")) sections.push(SPEC_WORK);
   if (has(tools, "agent_spawn")) sections.push(DELEGATING);
+  if (has(tools, "agent_wait") && !mode.planOnly) sections.push(WAITING);
   if (!mode.workflow) sections.push(ASKING);
   sections.push(COMMUNICATION);
   return sections.join("\n\n");

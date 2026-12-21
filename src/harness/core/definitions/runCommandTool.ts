@@ -37,6 +37,7 @@ import type { HostToolSpec } from "../SessionRecipe";
 import { runShellCommand, type CommandOutput } from "./shellExec";
 import { LONG_RUN_IDLE_MS, LONG_RUN_MAX_MS, formatDuration, repositoryOf, takeProjectTurn, takesTurn, type ProjectTurn } from "../checkHistory";
 import { createCommandOutputCondenser, type CommandOutputCondenser } from "../tokenOptimizations";
+import { waitCheckApprovals, waitCheckDescription, waitCheckKey } from "./waitCheckApprovals";
 
 export const GATED_RUN_COMMAND_TOOL: HostToolSpec = {
   name: "run_command",
@@ -148,7 +149,7 @@ export async function runWithApproval(
   /** Stop the command once it has printed nothing for this long (a check). */
   idleTimeoutMs?: number,
 ): Promise<ApprovedRun> {
-  const { sessionId, host, onEvent } = options;
+  const { sessionId, host } = options;
   const risk = classifyCommandRisk(command);
   const sessionGrantScope = commandSessionGrantScope(command, risk);
   let decision: Awaited<ReturnType<RunHost["requestPermission"]>>;
@@ -172,7 +173,17 @@ export async function runWithApproval(
   if (decision !== "allow_once" && decision !== "allow_session") {
     return { status: "refused", error: "Command permission response was invalid." };
   }
+  return runApproved(command, options, signal, idleTimeoutMs);
+}
 
+/** Runs a command the user already approved, streaming its output to the console. */
+export async function runApproved(
+  command: NormalizedCommand,
+  options: GatedRunCommandOptions,
+  signal: AbortSignal,
+  idleTimeoutMs?: number,
+): Promise<ApprovedRun> {
+  const { onEvent } = options;
   onEvent({ kind: "log", message: `Running approved command: ${formatCommand(command)}` });
   try {
     const started = Date.now();
@@ -220,12 +231,17 @@ export function gatedRunCommandTool(options: GatedRunCommandOptions): HostToolHa
         return { ok: false, error: `Stopped: ${error instanceof Error ? error.message : String(error)}; \`${formatCommand(command)}\` was not run.` };
       }
     }
+    // A wait's checks repeat one command: the user approves its first run for the whole wait.
+    const waitKey = waitCheckKey(args);
     let run: ApprovedRun;
     try {
-      run = await runWithApproval(command, options, signal, undefined, idleTimeoutMs);
+      run = waitKey && waitCheckApprovals.covers(waitKey, command)
+        ? await runApproved(command, options, signal, idleTimeoutMs)
+        : await runWithApproval(command, options, signal, waitKey ? waitCheckDescription(command) : undefined, idleTimeoutMs);
     } finally {
       turn?.release();
     }
+    if (waitKey && run.status === "ran") waitCheckApprovals.remember(waitKey, command);
     if (run.status !== "ran") return { ok: false, error: run.error };
     const { result } = run;
     const status = describeExit(result);

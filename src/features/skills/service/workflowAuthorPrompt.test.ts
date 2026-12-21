@@ -19,6 +19,11 @@ describe("Workflow Author instructions", () => {
     expect(WORKFLOW_AUTHOR_PROMPT).toContain("You never run workflows");
   });
 
+  it("tells the author that observer steps wait with agent_wait instead of ending while it runs", () => {
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain("Every agent step has agent_wait");
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain('never reports "still in progress" as its result');
+  });
+
   it("tells the author to name only approach guides the catalog lists", () => {
     expect(WORKFLOW_AUTHOR_PROMPT).toContain('"approaches"?: ["<guide id>"]');
     expect(WORKFLOW_AUTHOR_PROMPT).toContain("Use only ids that workflow_catalog lists under approach_guides; never invent one");

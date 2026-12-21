@@ -550,7 +550,7 @@ export const agentChatDefinition: CoreCapabilityDefinition<"agent_chat"> = {
       execution_params: { model: mapped.model ?? input.model, max_tokens: CORE_MAX_TOKENS, reasoning_effort: mapped.reasoningEffort, ...(input.workflow ? { provider_options: { rusty: { trace_model_requests: true } } } : {}) },
       system_prompt: systemPrompt(
         input,
-        [...toolSpecs.map((spec) => spec.name), "web_fetch", "agent_spawn"],
+        [...toolSpecs.map((spec) => spec.name), "web_fetch", "agent_spawn", "agent_wait"],
         mcpIntegrationsSection(mcpServers, mcpConfigs, executionPolicy),
       ),
       host_tools: toolSpecs,

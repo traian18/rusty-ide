@@ -4528,6 +4528,7 @@ dependencies = [
  "futures",
  "git2",
  "metrics",
+ "regex",
  "rust_decimal",
  "rusty-agent-core",
  "rusty-protocol",
