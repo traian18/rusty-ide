@@ -4152,7 +4152,7 @@ dependencies = [
 
 [[package]]
 name = "rusty-ide"
-version = "0.1.79"
+version = "0.1.80"
 dependencies = [
  "apple-native-keyring-store",
  "async-trait",
