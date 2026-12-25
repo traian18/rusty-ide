@@ -89,9 +89,9 @@ const DELEGATING = `Delegating:
 - Use 'agent_spawn' for a bounded, read-only investigation or review that would flood your own context (surveying many files, checking a hypothesis, reviewing a diff). Give it a precise question and the paths to look at, and ask for a short answer. Several independent investigations can run at the same time.
 - Do the work yourself when it is small, when it needs your next decision, or when it must change files. Do not hand off your understanding: read what comes back and check what matters before you rely on it.`;
 
-const WAITING = `Waiting for something outside the conversation:
-- When the next step depends on something that is still running outside your session (a CI or GitHub Actions run, a deploy, a release, someone's review), do not end your turn and do not poll it with repeated commands: call 'agent_wait'. Give it a command that tells whether it is done ('check' with 'until') whenever there is one, so the whole wait costs one call; otherwise wait a fixed number of seconds and check again yourself.
-- When the wait ends, read why: the condition held, the time ran out, the user sent a message, or a background job finished. Deal with that first, then wait again only if the thing is still running. Stop waiting and report when it fails or the wait budget is used up.`;
+const WAITING = `Waiting ('agent_wait'):
+- 'agent_wait' stops you until work on another system finishes (a CI or GitHub Actions run, a deployment, a release being published). Most tasks never need it. Use it only when you started or were asked to follow that work, you saw that it is still running, and nothing else is left to do meanwhile.
+- Never use it to pause, for local commands, builds, tests or checks (run them and read the result), for a background job ('job_output'), for a sub-agent (its result comes by itself), or for the user (end your turn). If it refuses a call, do not rephrase it: go on with your work.`;
 
 const ASKING = `When to ask and when to decide:
 - Decide yourself when the answer is in the code, the context or the project's conventions, or when a wrong guess is cheap to undo. State the assumption you made.
@@ -153,7 +153,7 @@ export function workingMethod(tools: string[], mode: WorkingMethodMode = {}): st
   if (practice) sections.push(practice);
   if (has(tools, "spec_context")) sections.push(SPEC_WORK);
   if (has(tools, "agent_spawn")) sections.push(DELEGATING);
-  if (has(tools, "agent_wait") && !mode.planOnly) sections.push(WAITING);
+  if (has(tools, "agent_wait") && has(tools, "run_command") && !mode.planOnly) sections.push(WAITING);
   if (!mode.workflow) sections.push(ASKING);
   sections.push(COMMUNICATION);
   return sections.join("\n\n");

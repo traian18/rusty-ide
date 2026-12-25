@@ -16,10 +16,12 @@ describe("workingMethod", () => {
     expect(text).toContain("'update_todos'");
   });
 
-  it("tells a model with agent_wait to wait for outside work instead of ending its turn", () => {
-    expect(workingMethod([...FULL, "agent_wait"])).toContain("Waiting for something outside the conversation");
-    expect(workingMethod(FULL)).not.toContain("Waiting for something outside");
-    expect(workingMethod(["read_file", "agent_wait"], { planOnly: true })).not.toContain("Waiting for something outside");
+  it("tells a model that may run commands to wait only for work on another system", () => {
+    const text = workingMethod([...FULL, "run_command", "agent_wait"]);
+    expect(text).toContain("Most tasks never need it");
+    expect(text).toContain("Never use it to pause, for local commands");
+    expect(workingMethod([...FULL, "agent_wait"])).not.toContain("'agent_wait'");
+    expect(workingMethod(["run_command", "agent_wait"], { planOnly: true })).not.toContain("'agent_wait'");
   });
 
   it("makes the repository tools standard practice when they are granted", () => {

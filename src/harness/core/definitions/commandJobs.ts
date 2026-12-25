@@ -52,7 +52,7 @@ const PROGRESS_LINES = 40;
 export const JOB_OUTPUT_TOOL: HostToolSpec = {
   name: "job_output",
   description:
-    "Read a background job started by run_check or run_command with background: true. Returns its result when it has finished; otherwise what it printed so far and how long it has run. Give wait_seconds to wait for it to finish (up to 1800) when you have nothing else to do meanwhile; for something outside this session (a CI run, a deploy) use agent_wait instead. Without an id, lists the jobs of this step. Also reads the full output of a run_command result that was condensed: give the out- id it named, and pattern (a regular expression, returns matching lines with their numbers) or start_line/end_line to read only part of it.",
+    "Read a background job started by run_check or run_command with background: true. Returns its result when it has finished; otherwise what it printed so far and how long it has run. Give wait_seconds to wait for it to finish (up to 1800) when you have nothing else to do meanwhile. Without an id, lists the jobs of this step. Also reads the full output of a run_command result that was condensed: give the out- id it named, and pattern (a regular expression, returns matching lines with their numbers) or start_line/end_line to read only part of it.",
   input_schema: {
     type: "object",
     properties: {

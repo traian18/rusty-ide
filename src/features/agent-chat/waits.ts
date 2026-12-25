@@ -19,7 +19,6 @@ export function clock(ms: number): string {
 /** The line a wait shows at `now`: how long it has waited of its limit, and what for. */
 export function waitLine(wait: AgentWait, now: number): string {
   const waited = `${clock(now - wait.startedAt)} / ${clock(wait.limitMs)}`;
-  if (!wait.command) return `Waiting ${waited}: ${wait.reason}`;
-  const every = Math.round((wait.intervalMs ?? 60_000) / 1000);
+  const every = Math.round(wait.intervalMs / 1000);
   return `Waiting ${waited}: ${wait.reason} (checking \`${wait.command}\` every ${every}s)`;
 }

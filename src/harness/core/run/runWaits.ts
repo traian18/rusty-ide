@@ -13,9 +13,8 @@ export const AGENT_WAIT_TOOL = "agent_wait";
 
 // rusty-core's bounds (wait_tool.rs), so the countdown shows the limit core applies. A run's
 // waiting budget can still end a wait sooner; its result says so.
-const MAX_TIMED_MS = 30 * 60_000;
-const MAX_CHECK_MS = 60 * 60_000;
-const DEFAULT_CHECK_MS = 30 * 60_000;
+const MAX_WAIT_MS = 60 * 60_000;
+const DEFAULT_WAIT_MS = 30 * 60_000;
 const DEFAULT_INTERVAL_MS = 60_000;
 const MIN_INTERVAL_MS = 10_000;
 const MAX_INTERVAL_MS = 10 * 60_000;
@@ -28,25 +27,23 @@ const wakeInCore: WakeWait = (callId, event) => invoke<boolean>("harness_wake_wa
 const seconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value * 1000 : undefined);
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-/** The wait an `agent_wait` call asks for, as the IDE shows it; undefined for arguments core will refuse. */
+/** The wait an `agent_wait` call asks for, as the IDE shows it; undefined without the reason and
+ * check core requires. Core may still refuse it (a local command); its result then ends it at once. */
 export function waitOf(call: ToolCall, now = Date.now()): AgentWait | undefined {
   const raw: unknown = typeof call.arguments === "string" ? safeParse(call.arguments) : call.arguments;
   if (!raw || typeof raw !== "object") return undefined;
   const args = raw as { reason?: unknown; seconds?: unknown; max_seconds?: unknown; check?: { program?: unknown; args?: unknown } };
   const reason = typeof args.reason === "string" ? args.reason.trim() : "";
   if (!reason) return undefined;
-  const check = args.check && typeof args.check === "object" && typeof args.check.program === "string" ? args.check : undefined;
-  if (!check) {
-    const timed = seconds(args.seconds);
-    return timed === undefined ? undefined : { callId: call.id, reason, startedAt: now, limitMs: Math.min(timed, MAX_TIMED_MS) };
-  }
+  const check = args.check;
+  if (!check || typeof check !== "object" || typeof check.program !== "string") return undefined;
   const commandArgs = Array.isArray(check.args) ? check.args.filter((arg): arg is string => typeof arg === "string") : [];
   return {
     callId: call.id,
     reason,
     startedAt: now,
-    limitMs: Math.min(seconds(args.max_seconds) ?? DEFAULT_CHECK_MS, MAX_CHECK_MS),
-    command: [check.program as string, ...commandArgs].join(" "),
+    limitMs: Math.min(seconds(args.max_seconds) ?? DEFAULT_WAIT_MS, MAX_WAIT_MS),
+    command: [check.program, ...commandArgs].join(" "),
     intervalMs: clamp(seconds(args.seconds) ?? DEFAULT_INTERVAL_MS, MIN_INTERVAL_MS, MAX_INTERVAL_MS),
   };
 }

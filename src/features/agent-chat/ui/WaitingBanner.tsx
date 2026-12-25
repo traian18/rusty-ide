@@ -18,7 +18,7 @@ export function WaitingBanner({ waits, onCheckNow }: { waits: AgentWait[]; onChe
     <>
       {waits.map((wait) => (
         <div key={wait.callId} className="flex items-center justify-between gap-2 text-xs text-[var(--color-text-secondary)] py-2" role="status">
-          <span className="min-w-0 truncate" title={wait.command ? `${wait.reason}\n${wait.command}` : wait.reason}>
+          <span className="min-w-0 truncate" title={`${wait.reason}\n${wait.command}`}>
             {waitLine(wait, now)}
           </span>
           <button type="button" className="underline flex-shrink-0" onClick={() => onCheckNow(wait.callId)}>

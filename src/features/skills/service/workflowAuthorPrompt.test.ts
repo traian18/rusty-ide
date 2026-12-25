@@ -20,7 +20,8 @@ describe("Workflow Author instructions", () => {
   });
 
   it("tells the author that observer steps wait with agent_wait instead of ending while it runs", () => {
-    expect(WORKFLOW_AUTHOR_PROMPT).toContain("Every agent step has agent_wait");
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain("agent_wait comes with run_command");
+    expect(WORKFLOW_AUTHOR_PROMPT).toContain("Mention agent_wait in no other step");
     expect(WORKFLOW_AUTHOR_PROMPT).toContain('never reports "still in progress" as its result');
   });
 

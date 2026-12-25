@@ -64,7 +64,7 @@ export type ContextObservation =
       startMissing?: boolean;
     };
 
-/** An `agent_wait` call in progress: the agent waits for something outside the run (a CI build). */
+/** An `agent_wait` call in progress: the agent waits for work on another system (a CI run). */
 export interface AgentWait {
   /** The tool call; "Check now" wakes the wait by it. */
   callId: string;
@@ -74,9 +74,9 @@ export interface AgentWait {
   startedAt: number;
   /** The longest it lasts. */
   limitMs: number;
-  /** With a check: the command run every `intervalMs` until its condition holds. */
-  command?: string;
-  intervalMs?: number;
+  /** The command run every `intervalMs` until it says the work is done. */
+  command: string;
+  intervalMs: number;
 }
 
 export type CommonEvent =

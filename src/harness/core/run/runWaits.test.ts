@@ -19,11 +19,6 @@ function setup(scratch: Record<string, unknown> = {}) {
 }
 
 describe("waitOf", () => {
-  it("reads a timed wait, capped at core's 30 minutes", () => {
-    expect(waitOf(call("c1", { reason: "CI run", seconds: 120 }), 1000)).toEqual({ callId: "c1", reason: "CI run", startedAt: 1000, limitMs: 120_000 });
-    expect(waitOf(call("c1", { reason: "CI run", seconds: 99_999 }))?.limitMs).toBe(30 * 60_000);
-  });
-
   it("reads a check: its command line, interval (10s to 10m, default 60s) and limit (default 30m, up to 1h)", () => {
     const wait = waitOf(call("c2", JSON.stringify({ reason: "release", check: { program: "gh", args: ["run", "list"] }, seconds: 5, max_seconds: 7200 })));
     expect(wait).toMatchObject({ command: "gh run list", intervalMs: 10_000, limitMs: 60 * 60_000 });
@@ -32,7 +27,7 @@ describe("waitOf", () => {
 
   it("ignores arguments core refuses", () => {
     expect(waitOf(call("c4", { seconds: 10 }))).toBeUndefined();
-    expect(waitOf(call("c5", { reason: "x" }))).toBeUndefined();
+    expect(waitOf(call("c5", { reason: "x", seconds: 60 }))).toBeUndefined();
     expect(waitOf(call("c6", "not json"))).toBeUndefined();
   });
 });
@@ -41,7 +36,7 @@ describe("RunWaits", () => {
   it("says when a wait starts and ends, and ignores other tools", () => {
     const { events, waits } = setup();
     waits.requested({ id: "x", name: "run_command", arguments: {} } as never);
-    waits.requested(call("w1", { reason: "CI run", seconds: 60 }));
+    waits.requested(call("w1", { reason: "CI run", check: { program: "gh" } }));
     waits.completed("other");
     waits.completed("w1");
     expect(events.map((event) => event.kind === "wait" && `${event.phase} ${event.wait.callId}`)).toEqual(["started w1", "ended w1"]);
@@ -60,7 +55,7 @@ describe("RunWaits", () => {
   it("wakes a running wait when a background job finishes, and marks the job as told", async () => {
     const jobs = new CommandJobs(() => undefined);
     const { wake, waits } = setup({ commandJobs: jobs });
-    waits.requested(call("w3", { reason: "CI run", seconds: 600 }));
+    waits.requested(call("w3", { reason: "CI run", check: { program: "gh" } }));
     let finish!: () => void;
     const work: JobWork = () => new Promise((resolve) => { finish = () => resolve({ ok: false, error: "2 tests failed\nmore" }); });
     jobs.start("run_check test", work);
@@ -73,7 +68,7 @@ describe("RunWaits", () => {
   it("leaves a finished job alone when nothing waits", async () => {
     const jobs = new CommandJobs(() => undefined);
     const { wake, waits } = setup({ commandJobs: jobs });
-    waits.requested(call("w4", { reason: "CI run", seconds: 600 }));
+    waits.requested(call("w4", { reason: "CI run", check: { program: "gh" } }));
     waits.completed("w4");
     jobs.start("run_check lint", async () => ({ ok: true, output: "ok" }));
     await tick();
