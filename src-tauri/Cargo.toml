@@ -156,7 +156,7 @@ rusty-tool-web = { path = "../../rusty-core/crates/tool-web", optional = true }
 # "0.21") -- named directly here so src-tauri/src/harness/host_workspace.rs
 # can make a real libgit2 FFI call (B0's own proof of linkage; B1 reuses it
 # for HostWorkspace's constructor path).
-git2 = { version = "0.21", optional = true }
+git2 = { version = "0.22", optional = true }
 # Same versions rusty-core's own workspace root pins -- needed directly by
 # src-tauri/src/harness/*.rs's own `#[async_trait]` impls (Workspace,
 # ToolExecutor) and `CancellationToken` usage (HostBridge, HostWorkspace,
